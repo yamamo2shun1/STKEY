@@ -17,7 +17,7 @@ JUMBLEQ の UF2 ブートローダー（MX25UW25645GXDI00_STM32H7S3Z8T/Boot）�
 ### アプリを書き換える
 
 アプリの `.uf2` を `STKEYBOOT` にコピーする。全ブロックを受け取ると CRC を記録し、0.5 秒後にリセットしてアプリを起動する。
-立ち上げ確認ファームウェアの `.uf2` は、`STKEY_Bringup` のプリセット `Release-App` で作る。
+本番ファームウェアの `.uf2` は `STKEY` のビルドで、立ち上げ確認ファームウェアの `.uf2` は `STKEY_Bringup` のプリセット `Release-App` で作る。
 
 受け付けるのは、STM32G4 のファミリー ID（0x4C71240A）が付き、0x08008000 から連続した 1 つのイメージになっているファイルだけ（ブロック n のアドレス = 0x08008000 + n × 256）。
 `../tools/bin2uf2.py` で作ったファイルはこの形になる。それ以外のブロックは書き込まずに捨てるので、ブートローダー自身と設定領域は書き換わらない。
@@ -41,7 +41,7 @@ JUMBLEQ の UF2 ブートローダー（MX25UW25645GXDI00_STM32H7S3Z8T/Boot）�
 | 0x0807_F000 - 0x0807_FFFF | 4KB | メタデータ |
 
 どの領域も 4KB 境界から始まるので、2 バンク構成（DBANK = 1、2KB ページ）でも 1 バンク構成（DBANK = 0、4KB ページ）でもページ単位で消去できる。ページの大きさは FLASH_OPTR から実行時に判断する。
-値は `Core/Inc/boot_config.h` にある。アプリ側のリンカースクリプト（`STKEY_Bringup/STM32G474CETX_APP.ld`）と合わせること。
+値は `Core/Inc/boot_config.h` にある。アプリ側のリンカースクリプト（`STKEY/STM32G474CETX_APP.ld`、`STKEY_Bringup/STM32G474CETX_APP.ld`）と合わせること。
 
 ### メタデータ
 
@@ -57,7 +57,7 @@ JUMBLEQ の UF2 ブートローダー（MX25UW25645GXDI00_STM32H7S3Z8T/Boot）�
 | +14 | CRC（CRC 周辺回路のリセット時の設定。32 ビット単位、多項式 0x04C11DB7、初期値 0xFFFFFFFF、反転なし） |
 
 - 最初のブロックを書く前に「書き込み中」にし、全ブロックを書いてから「有効」と CRC を書く。途中で止まると、次の起動でもブートローダーに留まる。
-- ページが消去されたまま（全部 0xFF）のときは、J-Link でアプリを書いた場合とみなし、ベクターテーブルだけを確かめて起動する。`STKEY_Bringup/jlink/flash.ps1 Release-App` は、このためにメタデータのページを消してから書く。
+- ページが消去されたまま（全部 0xFF）のときは、J-Link でアプリを書いた場合とみなし、ベクターテーブルだけを確かめて起動する。`STKEY/jlink/flash.ps1` と `STKEY_Bringup/jlink/flash.ps1 Release-App` は、このためにメタデータのページを消してから書く。
 
 ## 起動の流れ
 
