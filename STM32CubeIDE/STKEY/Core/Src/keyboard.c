@@ -15,7 +15,8 @@
  *   with its entry in the stick table of the current layout (no upper
  *   layer for the sticks). Moving to another direction releases the old
  *   one first.
- * - KC_LAYOUT switches layout 1 / 2 when pressed. KC_RESET restarts the
+ * - KC_LAYOUT switches layout 1 / 2 when pressed and saves the layout in
+ *   Flash (settings.c), so the keyboard starts with it. KC_RESET restarts the
  *   keyboard 100ms after it is released.
  * - The modifier byte is the OR of the modifier bits of all held entries
  *   and of the held modifier keys (0xE0 - 0xE7). Other codes 0x04 - 0xDF go
@@ -29,6 +30,7 @@
 #include "keymap.h"
 #include "keyscan.h"
 #include "main.h"
+#include "settings.h"
 #include "stick_input.h"
 #include "usb_device.h"
 
@@ -64,6 +66,7 @@ static uint32_t upper_holders; /* held keys whose entry is KC_UPPER */
 static KeyboardReport sent;
 static bool reset_pending;
 static uint32_t reset_ms;
+static bool layout_changed; /* KC_LAYOUT pressed: save the layout from Keyboard_Task() */
 
 static bool is_modifier_key(uint8_t code)
 {
@@ -89,7 +92,8 @@ static void key_down(uint32_t source, KeyEntry normal, KeyEntry upper)
         upper_holders++;
         break;
     case KC_LAYOUT:
-        layout = (uint8_t) ((layout + 1U) % KEYMAP_LAYOUTS);
+        layout         = (uint8_t) ((layout + 1U) % KEYMAP_LAYOUTS);
+        layout_changed = true;
         break;
     default:
         break;
@@ -226,8 +230,7 @@ static void build_report(KeyboardReport* report)
 
 void Keyboard_Init(void)
 {
-    Keymap_LoadDefaults();
-    layout = 0U;
+    Settings_Init();
 }
 
 void Keyboard_Task(void)
@@ -248,6 +251,12 @@ void Keyboard_Task(void)
     scan_matrix();
     scan_sticks();
     g_stkey.keymap_layout = layout;
+
+    if (layout_changed)
+    {
+        layout_changed = false;
+        (void) Settings_SaveLayout(layout);
+    }
     g_stkey.upper_holders = upper_holders;
 
     KeyboardReport report;
@@ -271,4 +280,18 @@ void Keyboard_Task(void)
 uint8_t Keyboard_GetLayout(void)
 {
     return layout;
+}
+
+void Keyboard_SetLayout(uint8_t new_layout)
+{
+    if (new_layout < KEYMAP_LAYOUTS)
+    {
+        layout = new_layout;
+    }
+}
+
+void Keyboard_RequestReset(void)
+{
+    reset_pending = true;
+    reset_ms      = HAL_GetTick();
 }

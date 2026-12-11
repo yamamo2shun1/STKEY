@@ -4,27 +4,227 @@
  * @brief   STKEY: configuration HID interface (Confiseur protocol)
  *
  * Reports are 32 bytes without report ID on a vendor-defined interface
- * (usage page 0xFF00), as on C4NDY_STK:
- * - report[0]: command 0xF0 .. 0xF3
- * - report[1]: 0x00 = read, 0x01 .. 0x05 = write (normal / upper layer /
- *   stick / LED colour / LED intensity on C4NDY_STK)
+ * (usage page 0xFF00). Commands and replies as on C4NDY_STK (Confiseur):
  *
- * Skeleton: the reports are only counted (g_stkey.config_reports) and the
- * first two bytes of the last one are kept (g_stkey.config_last_cmd). No
- * reply is sent yet. The commands are implemented together with the
- * settings storage.
+ *   report[0]    report[1]  command                              reply
+ *   0xF0 - 0xF3  0x00       read normal row 0 - 3, current layout  row
+ *   0xF0 - 0xF3  0x01/0x09  write normal row, layout 1 / 2         -
+ *   0xF0 - 0xF3  0x02/0x0A  write upper row                        -
+ *   0xF0 - 0xF1  0x03/0x0B  write stick 0 (left) / 1 (right)       -
+ *   0xF0 - 0xF2  0x04/0x0C  write LED colour normal/upper/shift    -
+ *   0xF0         0x05/0x0D  write LED intensity                    -
+ *   0xF0 - 0xF3  0x11/0x19  read normal row, layout 1 / 2          row
+ *   (0x12/0x1A upper, 0x13/0x1B stick, 0x14/0x1C LED colour,
+ *    0x15/0x1D intensity: reads of the writes above)
+ *   0xF5                    save all settings in Flash             [1]=0xF5 [2]=0x01
+ *   0xF6                    restart (100ms later)                  [1]=0xF6 [2]=0x01
+ *   0xF7         r, g, b    LED colour check (ignored, see below)  -
+ *   0xF8         value      LED intensity of the current layout    -
+ *   0xF9                    factory reset (defaults, saved)        [1]=0xF9 [2]=0x01
+ *
+ * - Write payload: report[2 + 2 * col] = key code, report[3 + 2 * col] =
+ *   modifier bits (M_*); LED colour report[2..4] = r, g, b; intensity
+ *   report[2] = 0 - 255.
+ * - Reply payload from byte 0: row = {code, modifiers} per column; LED
+ *   colour = r, g, b; intensity = 0 - 255.
+ * - Writes change the keymaps in RAM and take effect at once; 0xF5 saves
+ *   them (plus the current layout and the LED values) in Flash.
+ * - The LED colours / intensities are only stored and read back: the LEDs
+ *   are not driven by them yet, so 0xF7 does nothing.
+ * - With save 0xF5 failing, the reply is [1]=0xF5 [2]=0x00 (C4NDY_STK has
+ *   no failure reply; Confiseur only checks [1]).
+ * - Unknown commands, bad rows and short reports are ignored.
+ *
+ * Runs in tud_task() (main loop context), like Keyboard_Task(): no locking
+ * is needed for the keymaps.
  ******************************************************************************
  */
 
 #include "config_hid.h"
 
+#include "keyboard.h"
+#include "keymap.h"
 #include "main.h"
+#include "settings.h"
+#include "usb_device.h"
+
+#include <string.h>
+
+#define CMD_ROW_FIRST     0xF0U
+#define CMD_SAVE          0xF5U
+#define CMD_RESTART       0xF6U
+#define CMD_LED_CHECK     0xF7U
+#define CMD_INTENSITY     0xF8U
+#define CMD_FACTORY_RESET 0xF9U
+
+#define SEL_READ_CURRENT  0x00U
+#define SEL_LAYOUT2       0x08U /* added to the layout 1 selectors */
+#define SEL_READ          0x10U /* added to the write selectors */
+#define SEL_NORMAL        0x01U
+#define SEL_UPPER         0x02U
+#define SEL_STICK         0x03U
+#define SEL_LED           0x04U
+#define SEL_INTENSITY     0x05U
+
+static void reply(const uint8_t data[USB_CONFIG_REPORT_SIZE])
+{
+    (void) USB_ConfigSend(data);
+}
+
+static void reply_status(uint8_t cmd, bool ok)
+{
+    uint8_t data[USB_CONFIG_REPORT_SIZE] = {0};
+    data[1]                              = cmd;
+    data[2]                              = ok ? 0x01U : 0x00U;
+    reply(data);
+}
+
+static void read_entries(const KeyEntry* entries, uint32_t count)
+{
+    uint8_t data[USB_CONFIG_REPORT_SIZE] = {0};
+    for (uint32_t i = 0; i < count; i++)
+    {
+        data[2U * i]      = entries[i].code;
+        data[2U * i + 1U] = entries[i].modifiers;
+    }
+    reply(data);
+}
+
+static void write_entries(KeyEntry* entries, uint32_t count, const uint8_t* payload)
+{
+    for (uint32_t i = 0; i < count; i++)
+    {
+        entries[i].code      = payload[2U * i];
+        entries[i].modifiers = payload[2U * i + 1U];
+    }
+}
+
+/* Selectors 0x01 - 0x05 / 0x09 - 0x0D (write) and 0x11 - 0x15 / 0x19 - 0x1D (read). */
+static void layout_command(uint8_t row, uint8_t sel, const uint8_t* payload)
+{
+    bool const read      = (sel & SEL_READ) != 0U;
+    uint8_t const layout = ((sel & SEL_LAYOUT2) != 0U) ? 1U : 0U;
+    uint8_t data[USB_CONFIG_REPORT_SIZE] = {0};
+
+    switch (sel & 0x07U)
+    {
+    case SEL_NORMAL:
+        if (row < KEYMAP_ROWS)
+        {
+            if (read)
+            {
+                read_entries(g_keymap_normal[layout][row], KEYMAP_COLS);
+            }
+            else
+            {
+                write_entries(g_keymap_normal[layout][row], KEYMAP_COLS, payload);
+            }
+        }
+        break;
+    case SEL_UPPER:
+        if (row < KEYMAP_ROWS)
+        {
+            if (read)
+            {
+                read_entries(g_keymap_upper[layout][row], KEYMAP_COLS);
+            }
+            else
+            {
+                write_entries(g_keymap_upper[layout][row], KEYMAP_COLS, payload);
+            }
+        }
+        break;
+    case SEL_STICK:
+        if (row < KEYMAP_STICKS)
+        {
+            if (read)
+            {
+                read_entries(g_keymap_stick[layout][row], KEYMAP_STICK_DIRS);
+            }
+            else
+            {
+                write_entries(g_keymap_stick[layout][row], KEYMAP_STICK_DIRS, payload);
+            }
+        }
+        break;
+    case SEL_LED:
+        if (row < SETTINGS_LED_COLORS)
+        {
+            if (read)
+            {
+                Settings_GetLedColor(layout, row, data);
+                reply(data);
+            }
+            else
+            {
+                Settings_SetLedColor(layout, row, payload);
+            }
+        }
+        break;
+    case SEL_INTENSITY:
+        if (row == 0U)
+        {
+            if (read)
+            {
+                data[0] = Settings_GetIntensity(layout);
+                reply(data);
+            }
+            else
+            {
+                Settings_SetIntensity(layout, payload[0]);
+            }
+        }
+        break;
+    default:
+        break;
+    }
+}
 
 void ConfigHid_OnReport(const uint8_t* report, uint16_t len)
 {
     g_stkey.config_reports++;
-    if (len >= 2U)
+    if (len < USB_CONFIG_REPORT_SIZE)
     {
-        g_stkey.config_last_cmd = ((uint32_t) report[0] << 8) | report[1];
+        return;
+    }
+    g_stkey.config_last_cmd = ((uint32_t) report[0] << 8) | report[1];
+
+    uint8_t const cmd = report[0];
+
+    if ((cmd >= CMD_ROW_FIRST) && (cmd <= 0xF3U))
+    {
+        uint8_t const row = (uint8_t) (cmd - CMD_ROW_FIRST);
+        uint8_t const sel = report[1];
+
+        if (sel == SEL_READ_CURRENT)
+        {
+            read_entries(g_keymap_normal[Keyboard_GetLayout()][row], KEYMAP_COLS);
+        }
+        else if (((sel & 0xE0U) == 0U) && ((sel & 0x07U) >= SEL_NORMAL) && ((sel & 0x07U) <= SEL_INTENSITY))
+        {
+            layout_command(row, sel, &report[2]);
+        }
+        return;
+    }
+
+    switch (cmd)
+    {
+    case CMD_SAVE:
+        reply_status(CMD_SAVE, Settings_SaveAll());
+        break;
+    case CMD_RESTART:
+        reply_status(CMD_RESTART, true);
+        Keyboard_RequestReset();
+        break;
+    case CMD_LED_CHECK:
+        break;
+    case CMD_INTENSITY:
+        Settings_SetIntensity(Keyboard_GetLayout(), report[1]);
+        break;
+    case CMD_FACTORY_RESET:
+        reply_status(CMD_FACTORY_RESET, Settings_FactoryReset());
+        break;
+    default:
+        break;
     }
 }
