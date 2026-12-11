@@ -5,7 +5,9 @@
  *
  * - USB clock: HSI48, trimmed by CRS to the USB SOF (no PLLQ: 24MHz HSE
  *   cannot give 48MHz together with SYSCLK 170MHz).
- * - USER_SW (SW42, PB10, active low) sends 'a' while pressed.
+ * - Key matrix (keyscan.c) is sent with a position test map
+ *   (US layout positions: 1..0 / q..p / a..; / z x c v - - m , . /).
+ * - USER_SW (SW42, PB10, active low) is only counted.
  * - The keyboard LED output report (Caps Lock etc.) is stored in
  *   g_bringup.host_leds and printed over RTT.
  ******************************************************************************
@@ -14,16 +16,26 @@
 #include "usb_hid.h"
 
 #include "SEGGER_RTT.h"
+#include "keyscan.h"
 #include "main.h"
 #include "tusb.h"
 
+#include <string.h>
+
 #define USER_SW_DEBOUNCE_MS 10U
-#define TEST_KEYCODE        HID_KEY_A
+
+/* Position test map, row 1 = top, column 1 = left (SW1 = top left). */
+static uint8_t const test_keymap[KEYSCAN_ROWS][KEYSCAN_COLS] = {
+    {HID_KEY_1, HID_KEY_2, HID_KEY_3, HID_KEY_4, HID_KEY_5, HID_KEY_6, HID_KEY_7, HID_KEY_8, HID_KEY_9, HID_KEY_0},
+    {HID_KEY_Q, HID_KEY_W, HID_KEY_E, HID_KEY_R, HID_KEY_T, HID_KEY_Y, HID_KEY_U, HID_KEY_I, HID_KEY_O, HID_KEY_P},
+    {HID_KEY_A, HID_KEY_S, HID_KEY_D, HID_KEY_F, HID_KEY_G, HID_KEY_H, HID_KEY_J, HID_KEY_K, HID_KEY_L, HID_KEY_SEMICOLON},
+    {HID_KEY_Z, HID_KEY_X, HID_KEY_C, HID_KEY_V, HID_KEY_NONE, HID_KEY_NONE, HID_KEY_M, HID_KEY_COMMA, HID_KEY_PERIOD, HID_KEY_SLASH},
+};
 
 static bool sw_raw_pressed    = false;
 static bool sw_stable_pressed = false;
 static uint32_t sw_changed_ms = 0U;
-static bool key_down_sent     = false;
+static uint8_t sent_keycodes[6];
 
 static void USB_KeyTest_Task(void);
 
@@ -73,7 +85,31 @@ void USB_Task(void)
     USB_KeyTest_Task();
 }
 
-/* Sample USER_SW every 1ms, debounce, and send TEST_KEYCODE while pressed. */
+/* Build a 6-key report from the debounced matrix. Returns the number of pressed keys. */
+static uint32_t build_keycodes(uint8_t keycode[6])
+{
+    uint32_t pressed = 0U;
+    memset(keycode, 0, 6);
+
+    for (uint32_t row = 0; row < KEYSCAN_ROWS; row++)
+    {
+        uint16_t const keys = Keyscan_GetRow(row);
+        for (uint32_t col = 0; col < KEYSCAN_COLS; col++)
+        {
+            if (((keys & (1U << col)) != 0U) && (test_keymap[row][col] != HID_KEY_NONE))
+            {
+                if (pressed < 6U)
+                {
+                    keycode[pressed] = test_keymap[row][col];
+                }
+                pressed++;
+            }
+        }
+    }
+    return pressed;
+}
+
+/* Debounce USER_SW (count only) and send the matrix test map on change. */
 static void USB_KeyTest_Task(void)
 {
     static uint32_t last_ms = 0U;
@@ -100,27 +136,25 @@ static void USB_KeyTest_Task(void)
         SEGGER_RTT_printf(0, "USER_SW %s\r\n", raw ? "pressed" : "released");
     }
 
-    if (sw_stable_pressed && tud_suspended())
+    uint8_t keycode[6];
+    uint32_t const pressed = build_keycodes(keycode);
+
+    if ((pressed > 0U) && tud_suspended())
     {
         /* Host enabled remote wakeup: request resume, report after resume. */
         tud_remote_wakeup();
         return;
     }
 
-    if ((sw_stable_pressed == key_down_sent) || !tud_hid_ready())
+    if ((memcmp(keycode, sent_keycodes, sizeof(sent_keycodes)) == 0) || !tud_hid_ready())
     {
         return;
     }
 
-    uint8_t keycode[6] = {0};
-    if (sw_stable_pressed)
-    {
-        keycode[0] = TEST_KEYCODE;
-    }
     if (tud_hid_keyboard_report(0, 0, keycode))
     {
-        key_down_sent = sw_stable_pressed;
-        if (key_down_sent)
+        memcpy(sent_keycodes, keycode, sizeof(sent_keycodes));
+        if (pressed > 0U)
         {
             g_bringup.keys_sent++;
         }

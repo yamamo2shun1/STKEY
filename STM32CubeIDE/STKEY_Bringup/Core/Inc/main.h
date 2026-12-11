@@ -58,7 +58,7 @@ extern "C"
         uint32_t usb_mount_count; /* number of tud_mount_cb() calls */
         uint32_t host_leds;       /* last keyboard LED output report (bit1 = Caps Lock) */
         uint32_t user_sw_presses; /* debounced USER_SW presses */
-        uint32_t keys_sent;       /* key-down reports sent to the host */
+        uint32_t keys_sent;       /* reports with at least one key down sent to the host */
     } BringupStatus;
 
     extern volatile BringupStatus g_bringup;

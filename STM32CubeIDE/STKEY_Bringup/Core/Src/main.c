@@ -15,13 +15,16 @@
  *   over SEGGER RTT channel 0.
  *
  * Step 2: USB enumeration (TinyUSB, HID boot keyboard only)
- * - USER_SW (SW42) sends 'a' while pressed (see usb_hid.c).
+ *
+ * Step 3: key scan (74HC164 + 74HC165 x3, see keyscan.c)
+ * - Keys are sent over USB with a position test map (see usb_hid.c).
  ******************************************************************************
  */
 
 #include "main.h"
 
 #include "SEGGER_RTT.h"
+#include "keyscan.h"
 #include "usb_hid.h"
 
 #define BRINGUP_MAGIC             0x53544B59UL /* "STKY" */
@@ -52,6 +55,7 @@ int main(void)
     HAL_Init();
 
     GPIO_Init();
+    Keyscan_Init();
 
     SEGGER_RTT_Init();
     SEGGER_RTT_printf(0, "\r\nSTKEY bring-up: SWD / HSE / LED / USB HID\r\n");
@@ -104,6 +108,7 @@ int main(void)
 
     while (1)
     {
+        Keyscan_Task();
         USB_Task();
 
         const uint32_t now         = HAL_GetTick();

@@ -21,10 +21,26 @@ STKEY メイン基板の立ち上げ確認用ファームウェア（STM32G474CE
 | USB クロック | HSI48 を CRS で USB SOF に同期（24MHz の HSE では SYSCLK 170MHz と 48MHz を両立できないため PLLQ は使わない） |
 | スタック | TinyUSB 0.21.0（git submodule `tinyusb`、stm32_fsdev ドライバ） |
 | ディスクリプタ | VID 0x31BF / PID 0x0005、ブートキーボード 1 インターフェース（EP 0x81、1ms ポーリング）、シリアルは MCU の UID |
-| キー送信テスト | SW42（USER_SW、PB10、内部プルアップ、Low で押下）を押している間 `a` を送る |
+| SW42 | USER_SW（PB10、内部プルアップ、Low で押下）。ステップ 2 では押している間 `a` を送っていた。ステップ 3 からは押した回数を数えるだけ |
 | ホストからの LED | キーボード LED の出力レポート（Caps Lock など）を `g_bringup.host_leds` に保存し、RTT に出力 |
 
 HID と MIDI の複合デバイス化は、エンコーダーの実装時に行う。
+
+### ステップ 3: キースキャン
+
+| 項目 | 内容 |
+|---|---|
+| 行 | U4（74HC164）の Q0〜Q3 = QA〜QD。Low で選択（164_A = PC14、164_CLK = PC13） |
+| 列 | Q0〜Q7 = U1（74HC165）D0〜D7、Q0_2 / Q1_2 = U2 D0 / D1。10k プルアップ、Low で押下 |
+| エンコーダーの押し込み | ENC1〜4_SW = U3 D0〜D3（行に関係なく毎回読む） |
+| チェーン | U3 → U2 → U1 → 165_QH（PB9）。165_SL = PB7、165_CLK = PC15。最初に出るのは U1 D7 |
+| タイミング | 1ms ごとに 1 行を読み、すぐ次の行を選ぶ。各行はラッチまで約 1ms 待つ（各スイッチに並列の 100nF と 10k のプルアップで時定数 1ms）。全 4 行で 4ms。シフトクロックは約 500kHz（PC13〜PC15 はバックアップ領域のピンで 2MHz 以下） |
+| チャタリング除去 | 同じ値を 2 スキャン続けて読んだら確定（キー）。押し込みは 4 回 |
+| 送信 | US 配列の位置で送る: 1 行目 `1`〜`0`、2 行目 `q`〜`p`、3 行目 `a`〜`;`、4 行目 `z x c v`・（なし）・（なし）・`m , . /` |
+
+SW35 / SW36（4 行目の 5・6 列）はスイッチがないため、キーは 38 個。U2 の D2〜D7 と U3 の D4〜D7 は回路図で未接続（入力が浮いている）なので無視する。
+
+短い待ち時間は SysTick のカウンタで測る。DWT の CYCCNT は、J-Link が切断時に DEMCR.TRCENA を消すと止まって待ちから抜けられなくなるので使わない。
 
 サブモジュールを含めて取得する:
 
@@ -59,7 +75,20 @@ git submodule update --init STM32CubeIDE/STKEY_Bringup/tinyusb
 | `usb_mount_count` | `tud_mount_cb()` が呼ばれた回数 |
 | `host_leds` | 最後に受けたキーボード LED レポート（bit1 = Caps Lock） |
 | `user_sw_presses` | SW42 を押した回数（チャタリング除去後） |
-| `keys_sent` | キー押下レポートを送った回数 |
+| `keys_sent` | キーが 1 つ以上押されたレポートを送った回数 |
+
+### `g_keyscan`（キースキャンの状態）
+
+| メンバー | 内容 |
+|---|---|
+| `magic` | 初期化後に `0x4B534341` |
+| `scan_count` | 全 4 行のスキャン回数（約 250 回/秒） |
+| `raw[4]` | 行ごとの 24 ビットの読み値（bit23 = U1 D7 … bit0 = U3 D0、Low で押下） |
+| `keys[4]` | 行ごとの確定したキー状態（bit n = 列 n+1 が押されている） |
+| `seen[4]` | リセット後に 1 回以上押されたキー |
+| `enc_sw` / `enc_sw_seen` | エンコーダーの押し込み（bit n = ENC(n+1)_SW）と、押されたことがあるもの |
+| `seen_count` | 押されたことがあるキーの数（全部押すと 38） |
+| `unexpected` | スイッチのない位置で押下を検出した回数 |
 
 ## ビルド
 
@@ -111,7 +140,8 @@ RTT（チャネル 0）のログは、GDB Server か J-Link Commander の接続�
 |---|---|
 | `Core/Src/main.c` | 立ち上げ確認の本体（HSE の起動と実測、クロック設定、LED） |
 | `Core/Src/stm32g4xx_it.c` | 例外ハンドラ。NMI は CSS 用、USB_HP / USB_LP は TinyUSB へ |
-| `Core/Src/usb_hid.c` | USB クロック設定、TinyUSB の初期化とコールバック、SW42 のキー送信テスト |
+| `Core/Src/keyscan.c` | キーマトリクスとエンコーダー押し込みのスキャン |
+| `Core/Src/usb_hid.c` | USB クロック設定、TinyUSB の初期化とコールバック、キーの送信 |
 | `Core/Src/usb_descriptors.c` | USB ディスクリプタ |
 | `Core/Inc/tusb_config.h` | TinyUSB の設定 |
 | `Core/Src/stm32g4xx_hal_msp.c` | PB4 / PB6（ENC1_B / ENC2_B）の UCPD dead battery プルダウンを解除 |
