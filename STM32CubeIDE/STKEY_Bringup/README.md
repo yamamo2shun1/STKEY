@@ -2,7 +2,8 @@
 
 STKEY メイン基板の立ち上げ確認用ファームウェア（STM32G474CE）。
 実装 MCU は STM32G474CET6（f63b8a5 で在庫切れの STM32G4A1 から変更。DEV_ID 0x469 を実機で確認）。
-ブートローダーを使わず、Flash 先頭（0x08000000）から直接起動する。
+通常はブートローダーを使わず、Flash 先頭（0x08000000）から直接起動する。
+UF2 ブートローダー（[`../STKEY_Boot`](../STKEY_Boot/README.md)）から起動する版もビルドできる（下の「UF2 ブートローダー用のビルド」）。
 
 ## 確認項目
 
@@ -177,6 +178,18 @@ cmake --build --preset Debug
 
 成果物は `build/Debug/STKEY_Bringup.elf` / `.hex` / `.bin`。
 
+### UF2 ブートローダー用のビルド
+
+プリセット `Debug-App` / `Release-App`（CMake オプション `STKEY_BOOT_APP=ON`）は、アプリ領域（0x08008000、460KB）に配置し、`VECT_TAB_OFFSET` を 0x8000 にする。
+ビルド後に `../tools/bin2uf2.py` で `.uf2` も作る（Python 3 が必要）。
+
+```powershell
+cmake --preset Release-App
+cmake --build --preset Release-App
+```
+
+`build/Release-App/STKEY_Bringup.uf2` を、UF2 モードの STKEY（ドライブ `STKEYBOOT`）にコピーすると書き込まれる。
+
 ## 書き込み（J-Link）
 
 J4 のピン配置: 1=GND、2=NRST、3=GND、4=SWCLK、5=VCC（3.3V、J-Link の VTref に接続）、6=SWDIO。
@@ -184,6 +197,13 @@ J4 のピン配置: 1=GND、2=NRST、3=GND、4=SWCLK、5=VCC（3.3V、J-Link の
 
 ```powershell
 .\jlink\flash.ps1
+```
+
+`Debug` / `Release` は Flash 先頭から書くので、UF2 ブートローダーを上書きする。
+`Debug-App` / `Release-App` は、ブートローダーを書き込み済みの基板に使う。メタデータのページ（0x0807F000）を消してから書くので、ブートローダーは CRC を確かめずにこのアプリを起動する。
+
+```powershell
+.\jlink\flash.ps1 Release-App
 ```
 
 実行中のターゲットを止めずに、`g_bringup`、`g_keyscan`、`g_sticks`、`g_leds`、`g_enc` と RCC レジスタを読み出す:
@@ -225,5 +245,6 @@ RTT（チャネル 0）のログは、GDB Server か J-Link Commander の接続�
 | `Drivers/` | STM32G4 HAL / CMSIS（C4NDY_STK からコピー。HAL 1.2.4。`stm32g474xx.h` は cmsis-device-g4 v1.2.4 から取得） |
 | `Core/Startup/startup_stm32g474xx.s` | cmsis-device-g4 v1.2.4 のテンプレート |
 | `Core/Src/SEGGER_RTT*.c` | SEGGER RTT（C4NDY_STK からコピー） |
-| `STM32G474CETX_FLASH.ld` | Flash 512KB 全体と RAM 128KB（SRAM1＋SRAM2＋CCM SRAM の連続エイリアス）を使う。ブートローダー用の分割はしていない |
+| `STM32G474CETX_FLASH.ld` | Flash 512KB 全体と RAM 128KB（SRAM1＋SRAM2＋CCM SRAM の連続エイリアス）を使う |
+| `STM32G474CETX_APP.ld` | UF2 ブートローダー用（`STKEY_BOOT_APP=ON`）。Flash はアプリ領域 0x08008000〜（460KB） |
 | `jlink/` | J-Link 用の書き込み・状態読み出しスクリプト |

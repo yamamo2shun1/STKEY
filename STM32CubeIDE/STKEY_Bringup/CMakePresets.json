@@ -17,10 +17,22 @@
             "name": "Release",
             "inherits": "base",
             "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+        },
+        {
+            "name": "Debug-App",
+            "inherits": "base",
+            "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "STKEY_BOOT_APP": "ON" }
+        },
+        {
+            "name": "Release-App",
+            "inherits": "base",
+            "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "STKEY_BOOT_APP": "ON" }
         }
     ],
     "buildPresets": [
         { "name": "Debug", "configurePreset": "Debug" },
-        { "name": "Release", "configurePreset": "Release" }
+        { "name": "Release", "configurePreset": "Release" },
+        { "name": "Debug-App", "configurePreset": "Debug-App" },
+        { "name": "Release-App", "configurePreset": "Release-App" }
     ]
 }
