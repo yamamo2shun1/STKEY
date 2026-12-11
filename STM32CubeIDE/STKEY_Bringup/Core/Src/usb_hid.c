@@ -1,7 +1,7 @@
 /**
  ******************************************************************************
  * @file    usb_hid.c
- * @brief   STKEY bring-up: USB (TinyUSB) HID keyboard
+ * @brief   STKEY bring-up: USB (TinyUSB) HID keyboard + MIDI
  *
  * - USB clock: HSI48, trimmed by CRS to the USB SOF (no PLLQ: 24MHz HSE
  *   cannot give 48MHz together with SYSCLK 170MHz).
@@ -10,6 +10,8 @@
  * - USER_SW (SW42, PB10, active low) is only counted.
  * - The keyboard LED output report (Caps Lock etc.) is stored in
  *   g_bringup.host_leds and printed over RTT.
+ * - MIDI (USB MIDI 1.0, 1 cable): messages from the encoders are sent with
+ *   USB_MidiSend(); messages from the host are read and discarded.
  ******************************************************************************
  */
 
@@ -83,6 +85,24 @@ void USB_Task(void)
 {
     tud_task();
     USB_KeyTest_Task();
+
+    /* Nothing is done with MIDI from the host yet: keep the RX FIFO empty. */
+    uint8_t packet[4];
+    while (tud_midi_available() > 0U)
+    {
+        (void) tud_midi_packet_read(packet);
+    }
+}
+
+bool USB_MidiSend(uint8_t status, uint8_t data1, uint8_t data2)
+{
+    if (!tud_midi_mounted())
+    {
+        return false;
+    }
+    /* USB MIDI event packet: cable 0, code index = status high nibble (channel voice messages) */
+    uint8_t const packet[4] = {(uint8_t) (status >> 4), status, data1, data2};
+    return tud_midi_packet_write(packet);
 }
 
 /* Build a 6-key report from the debounced matrix. Returns the number of pressed keys. */

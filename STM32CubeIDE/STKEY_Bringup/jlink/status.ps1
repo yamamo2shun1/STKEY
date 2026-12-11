@@ -1,4 +1,4 @@
-# Read g_bringup, g_keyscan, g_sticks, g_leds and the RCC registers from the running target
+# Read g_bringup, g_keyscan, g_sticks, g_leds, g_enc and the RCC registers from the running target
 # over SWD (the core is not halted).
 #   .\jlink\status.ps1 [Debug|Release]
 param([string]$Config = 'Debug')
@@ -21,6 +21,7 @@ $bringup = Get-SymbolAddress 'g_bringup'
 $keyscan = Get-SymbolAddress 'g_keyscan'
 $sticks  = Get-SymbolAddress 'g_sticks'
 $leds    = Get-SymbolAddress 'g_leds'
+$enc     = Get-SymbolAddress 'g_enc'
 
 Write-Host "g_bringup @ 0x$bringup :"
 Write-Host '  +00 magic, error, hse_ready, hse_measured_hz'
@@ -42,6 +43,14 @@ Write-Host '  +40 max[4]'
 Write-Host "g_leds @ 0x$leds :"
 Write-Host '  +00 magic, init_ok, frames_sent, dma_errors'
 Write-Host '  +10 busy_skips, phase'
+Write-Host "g_enc @ 0x$enc (arrays ENC1..ENC4) :"
+Write-Host '  +00 magic, init_ok, sample_count, states (2 bits each, A=bit1 B=bit0)'
+Write-Host '  +10 position[4] (signed)'
+Write-Host '  +20 cw[4]'
+Write-Host '  +30 ccw[4]'
+Write-Host '  +40 invalid[4]'
+Write-Host '  +50 rest_seen[4] (bit n = state n held 100ms)'
+Write-Host '  +60 midi_sent, midi_dropped'
 Write-Host 'RCC_CR @ 0x40021000 (HSEON=bit16, HSERDY=bit17, HSEBYP=bit18, CSSON=bit19, PLLRDY=bit25)'
 Write-Host 'RCC_CFGR @ 0x40021008 (SWS = bits[3:2], 3 = PLL)'
 Write-Host 'RCC_PLLCFGR @ 0x4002100C'
@@ -51,6 +60,7 @@ Invoke-JLinkScript @(
     "mem32 0x$keyscan 0x12",
     "mem32 0x$sticks 0x14",
     "mem32 0x$leds 6",
+    "mem32 0x$enc 0x1A",
     'mem32 0x40021000 1',
     'mem32 0x40021008 1',
     'mem32 0x4002100C 1'

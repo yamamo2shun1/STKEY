@@ -1,7 +1,7 @@
 /**
  ******************************************************************************
  * @file    tusb_config.h
- * @brief   TinyUSB configuration (STKEY bring-up: HID keyboard only)
+ * @brief   TinyUSB configuration (STKEY bring-up: HID keyboard + MIDI)
  ******************************************************************************
  */
 
@@ -31,15 +31,20 @@ extern "C"
 #define CFG_TUD_MAX_SPEED      OPT_MODE_FULL_SPEED
 #define CFG_TUD_ENDPOINT0_SIZE 64
 
-/* Classes: HID only for now. MIDI is added together with the encoders. */
+/* Classes: HID keyboard + MIDI (added together with the encoders) */
 #define CFG_TUD_HID            1
 #define CFG_TUD_CDC            0
 #define CFG_TUD_MSC            0
-#define CFG_TUD_MIDI           0
+#define CFG_TUD_MIDI           1
 #define CFG_TUD_VENDOR         0
 
 /* Boot keyboard report: modifier + reserved + 6 keycodes */
 #define CFG_TUD_HID_EP_BUFSIZE 8
+
+/* MIDI: full-speed bulk endpoints */
+#define CFG_TUD_MIDI_EP_BUFSIZE 64
+#define CFG_TUD_MIDI_RX_BUFSIZE 64
+#define CFG_TUD_MIDI_TX_BUFSIZE 64
 
 #ifdef __cplusplus
 }

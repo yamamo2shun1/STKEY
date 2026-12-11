@@ -29,6 +29,7 @@ list(APPEND SOURCES
     ${TINYUSB_DIR}/common/tusb_fifo.c
     ${TINYUSB_DIR}/device/usbd.c
     ${TINYUSB_DIR}/class/hid/hid_device.c
+    ${TINYUSB_DIR}/class/midi/midi_device.c
     ${TINYUSB_DIR}/portable/st/stm32_fsdev/dcd_stm32_fsdev.c
     ${TINYUSB_DIR}/portable/st/stm32_fsdev/fsdev_common.c
 )

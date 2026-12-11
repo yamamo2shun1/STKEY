@@ -24,7 +24,7 @@ STKEY メイン基板の立ち上げ確認用ファームウェア（STM32G474CE
 | SW42 | USER_SW（PB10、内部プルアップ、Low で押下）。ステップ 2 では押している間 `a` を送っていた。ステップ 3 からは押した回数を数えるだけ |
 | ホストからの LED | キーボード LED の出力レポート（Caps Lock など）を `g_bringup.host_leds` に保存し、RTT に出力 |
 
-HID と MIDI の複合デバイス化は、エンコーダーの実装時に行う。
+HID と MIDI の複合デバイス化は、ステップ 6（エンコーダー）で行った。
 
 ### ステップ 3: キースキャン
 
@@ -62,6 +62,18 @@ SW35 / SW36（4 行目の 5・6 列）はスイッチがないため、キーは
 | 信号 | 1 個あたり 24 ビット、G・R・B の順、上位ビットから。TIM8 を 170MHz / 12 で動かし、1 ビット 15 カウント（1.06µs）。`1` は 12 カウント（0.85µs）、`0` は 4 カウント（0.28µs）High。タイミングは STK と同じ |
 | 送信 | TIM8 は CCR1 = 0 で常に PWM を出し、フレームの間は PA15 を Low に保つ。フレームは TIM8 の更新イベントで DMA1 チャンネル 3 が次の値を CCR1 のプリロードに書く（値が有効になる 1 ビット前に書くので余裕がある）。最後の値は 0 |
 | テスト表示 | 明るさ 1/8 で、全部赤 → 緑 → 青 → 白（各 1 秒）→ ICLED1〜8 を 1 個ずつ白（各 0.5 秒）を繰り返す。20ms ごとに送り直す |
+
+### ステップ 6: ロータリーエンコーダーと HID + MIDI 複合デバイス
+
+| 項目 | 内容 |
+|---|---|
+| 部品 | Bourns PEC11R-4220F-S0024（24 クリック / 24 パルス。1 クリックで A/B が 1 周期） |
+| 接続 | ENC1: A = PB3、B = PB4。ENC2: A = PB5、B = PB6。ENC3: A = PA8、B = PA9。ENC4: A = PB0、B = PB1。10k プルアップ、コモンは GND。押し込みはキースキャンの U3 で読む。PB3 / PB4 はリセット後 JTAG のピンだが、SWD だけ使うので入力に切り替える |
+| 読み取り | TIM7 の割り込みで 250µs（4kHz）ごとに 8 本を読む。同じ値が 2 回続いたら受け付け、状態遷移表で +1 / -1 を足す。A と B が同時に変わったら `invalid` に数える |
+| クリックの判定 | 4 遷移で 1 クリック。クリック位置で止まる状態は決まっていない（この基板では ENC1 は A・B とも High、ENC2〜4 は A High・B Low か A・B とも High、ENC3 は A Low・B High でも止まった。A か B の切り替わりがクリック位置に近い）ので、止まる状態ではなく遷移の合計で数える。50ms 動かなければ端数を整える（3 遷移は 1 クリック、1 遷移は捨てる、半クリックの 2 遷移はそのまま残す） |
+| 向き | 時計回り = A が B より先に変わる（3 → 1 → 0 → 2 → 3）。実機で確認済み |
+| USB | VID / PID は同じ、bcdDevice を 0x0002 に上げた。インターフェース 0 = HID キーボード、1・2 = MIDI（Audio Control + MIDI Streaming、EP 0x02 / 0x82、64 バイト）。Windows では USB Composite Device の下に HID キーボードと MIDI デバイス「STKEY (bring-up)」が出る |
+| MIDI のテスト出力 | チャンネル 1。ENCn の回転 = CC(15+n)（CC16〜CC19）、64 から 1 クリックごとに ±1（0〜127）。ENCn の押し込み = ノート (59+n)（60〜63）のノートオン（ベロシティ 100）/ ノートオフ。ホストからの MIDI は読み捨てる |
 
 サブモジュールを含めて取得する:
 
@@ -136,6 +148,22 @@ git submodule update --init STM32CubeIDE/STKEY_Bringup/tinyusb
 | `busy_skips` | 前のフレームの送信中で送れなかった回数 |
 | `phase` | テスト表示の段階（0〜3 = 赤・緑・青・白、4〜11 = ICLED1〜8） |
 
+### `g_enc`（エンコーダーの状態）
+
+配列の並びは ENC1〜ENC4。
+
+| メンバー | 内容 |
+|---|---|
+| `magic` | 初期化後に `0x53544B45` |
+| `init_ok` | TIM7 の読み取りを始めたら 1 |
+| `sample_count` | TIM7 で読んだ回数（4000 回/秒） |
+| `states` | 現在の A/B（1 個あたり 2 ビット、bit1 = A、bit0 = B。ENC1 が最下位） |
+| `position[4]` | クリック数（符号付き、+ = 時計回り） |
+| `cw[4]` / `ccw[4]` | 時計回り / 反時計回りのクリック数 |
+| `invalid[4]` | A と B が同時に変わった回数（読み取りの取りこぼし） |
+| `rest_seen[4]` | 100ms 以上止まっていた状態（bit n = 状態 n） |
+| `midi_sent` / `midi_dropped` | 送った MIDI メッセージ / 送れなかったメッセージ（未接続や FIFO がいっぱい） |
+
 ## ビルド
 
 STM32CubeIDE 2.1.1 に同梱のツール（GNU Tools for STM32、Ninja）を `C:\ST\STM32CubeIDE_*` から自動で探す。
@@ -158,7 +186,7 @@ J4 のピン配置: 1=GND、2=NRST、3=GND、4=SWCLK、5=VCC（3.3V、J-Link の
 .\jlink\flash.ps1
 ```
 
-実行中のターゲットを止めずに、`g_bringup`、`g_keyscan`、`g_sticks`、`g_leds` と RCC レジスタを読み出す:
+実行中のターゲットを止めずに、`g_bringup`、`g_keyscan`、`g_sticks`、`g_leds`、`g_enc` と RCC レジスタを読み出す:
 
 ```powershell
 .\jlink\status.ps1
@@ -189,8 +217,9 @@ RTT（チャネル 0）のログは、GDB Server か J-Link Commander の接続�
 | `Core/Src/keyscan.c` | キーマトリクスとエンコーダー押し込みのスキャン |
 | `Core/Src/sticks.c` | アナログスティックの ADC と DMA、割り込みハンドラー |
 | `Core/Src/rgb_led.c` | RGB LED の TIM8 と DMA、割り込みハンドラー、テスト表示 |
-| `Core/Src/usb_hid.c` | USB クロック設定、TinyUSB の初期化とコールバック、キーの送信 |
-| `Core/Src/usb_descriptors.c` | USB ディスクリプタ |
+| `Core/Src/encoder.c` | エンコーダーの読み取り（TIM7 割り込み）と MIDI のテスト出力 |
+| `Core/Src/usb_hid.c` | USB クロック設定、TinyUSB の初期化とコールバック、キーと MIDI の送信 |
+| `Core/Src/usb_descriptors.c` | USB ディスクリプタ（HID キーボード + MIDI） |
 | `Core/Inc/tusb_config.h` | TinyUSB の設定 |
 | `Core/Src/stm32g4xx_hal_msp.c` | PB4 / PB6（ENC1_B / ENC2_B）の UCPD dead battery プルダウンを解除 |
 | `Drivers/` | STM32G4 HAL / CMSIS（C4NDY_STK からコピー。HAL 1.2.4。`stm32g474xx.h` は cmsis-device-g4 v1.2.4 から取得） |

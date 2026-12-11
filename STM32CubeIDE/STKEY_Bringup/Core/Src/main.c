@@ -22,12 +22,16 @@
  * Step 4: analog sticks on ADC2 with DMA (see sticks.c)
  *
  * Step 5: RGB LEDs (ICLED x8, TIM8_CH1 + DMA, see rgb_led.c)
+ *
+ * Step 6: rotary encoders (TIM7 4kHz sampling, see encoder.c) and
+ *         USB HID + MIDI composite device (see usb_descriptors.c)
  ******************************************************************************
  */
 
 #include "main.h"
 
 #include "SEGGER_RTT.h"
+#include "encoder.h"
 #include "keyscan.h"
 #include "rgb_led.h"
 #include "sticks.h"
@@ -64,7 +68,7 @@ int main(void)
     Keyscan_Init();
 
     SEGGER_RTT_Init();
-    SEGGER_RTT_printf(0, "\r\nSTKEY bring-up: SWD / HSE / LED / USB HID / keys / ADC / RGB LED\r\n");
+    SEGGER_RTT_printf(0, "\r\nSTKEY bring-up: SWD / HSE / LED / USB HID+MIDI / keys / ADC / RGB LED / encoders\r\n");
 
     if (!HSE_Start())
     {
@@ -116,6 +120,10 @@ int main(void)
     const bool leds_ok = RgbLed_Init();
     SEGGER_RTT_printf(0, "RGB LED init : %s\r\n", leds_ok ? "OK" : "FAILED");
 
+    /* After SystemClock_Config(): the TIM7 prescaler is taken from PCLK1. */
+    const bool enc_ok = Encoder_Init();
+    SEGGER_RTT_printf(0, "Encoder init : %s\r\n", enc_ok ? "OK" : "FAILED");
+
     uint32_t last_toggle = HAL_GetTick();
     uint32_t last_report = last_toggle;
     uint32_t seconds     = 0U;
@@ -126,6 +134,7 @@ int main(void)
         USB_Task();
         Sticks_Task();
         RgbLed_Task();
+        Encoder_Task();
 
         const uint32_t now         = HAL_GetTick();
         const uint32_t half_period = (g_bringup.error == BRINGUP_OK) ? BLINK_HALF_PERIOD_OK_MS : BLINK_HALF_PERIOD_ERR_MS;

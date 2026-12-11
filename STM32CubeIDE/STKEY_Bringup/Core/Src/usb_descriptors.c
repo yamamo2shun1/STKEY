@@ -1,7 +1,7 @@
 /**
  ******************************************************************************
  * @file    usb_descriptors.c
- * @brief   USB descriptors (STKEY bring-up: single boot keyboard interface)
+ * @brief   USB descriptors (STKEY bring-up: boot keyboard + MIDI)
  ******************************************************************************
  */
 
@@ -16,10 +16,14 @@
 enum
 {
     ITF_NUM_KEYBOARD = 0,
+    ITF_NUM_MIDI,           /* Audio Control */
+    ITF_NUM_MIDI_STREAMING, /* MIDI Streaming */
     ITF_NUM_TOTAL
 };
 
 #define EPNUM_KEYBOARD 0x81
+#define EPNUM_MIDI_OUT 0x02
+#define EPNUM_MIDI_IN  0x82
 
 enum
 {
@@ -42,7 +46,7 @@ static tusb_desc_device_t const desc_device = {
     .bMaxPacketSize0    = CFG_TUD_ENDPOINT0_SIZE,
     .idVendor           = USB_VID,
     .idProduct          = USB_PID,
-    .bcdDevice          = 0x0001, /* bring-up firmware */
+    .bcdDevice          = 0x0002, /* bring-up firmware, 0x0002 = HID + MIDI */
     .iManufacturer      = STRID_MANUFACTURER,
     .iProduct           = STRID_PRODUCT,
     .iSerialNumber      = STRID_SERIAL,
@@ -70,13 +74,15 @@ uint8_t const* tud_hid_descriptor_report_cb(uint8_t instance)
 /*--------------------------------------------------------------------
  * Configuration descriptor
  *--------------------------------------------------------------------*/
-#define CONFIG_TOTAL_LEN (TUD_CONFIG_DESC_LEN + TUD_HID_DESC_LEN)
+#define CONFIG_TOTAL_LEN (TUD_CONFIG_DESC_LEN + TUD_HID_DESC_LEN + TUD_MIDI_DESC_LEN)
 
 static uint8_t const desc_configuration[] = {
     /* Config number, interface count, string index, total length, attribute, power in mA */
     TUD_CONFIG_DESCRIPTOR(1, ITF_NUM_TOTAL, 0, CONFIG_TOTAL_LEN, TUSB_DESC_CONFIG_ATT_REMOTE_WAKEUP, 100),
     /* Interface number, string index, protocol, report descriptor len, EP In address, size, polling interval (ms) */
     TUD_HID_DESCRIPTOR(ITF_NUM_KEYBOARD, 0, HID_ITF_PROTOCOL_KEYBOARD, sizeof(desc_hid_keyboard_report), EPNUM_KEYBOARD, CFG_TUD_HID_EP_BUFSIZE, 1),
+    /* Interface number (Audio Control, MIDI Streaming = +1), string index, EP Out, EP In, size */
+    TUD_MIDI_DESCRIPTOR(ITF_NUM_MIDI, 0, EPNUM_MIDI_OUT, EPNUM_MIDI_IN, CFG_TUD_MIDI_EP_BUFSIZE),
 };
 
 uint8_t const* tud_descriptor_configuration_cb(uint8_t index)
