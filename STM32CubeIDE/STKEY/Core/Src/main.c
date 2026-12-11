@@ -12,7 +12,8 @@
  *   otherwise stays on HSI16 (the RGB LEDs are then disabled: their bit
  *   timing needs TIM8 at 170MHz).
  * - USB composite device: keyboard + configuration HID + MIDI
- *   (usb_device.c, usb_descriptors.c).
+ *   (usb_device.c, usb_descriptors.c). Keymap and layers: keyboard.c,
+ *   keymap.c.
  * - USER_LED (PB12): 1Hz blink = OK, 5Hz blink = HSE/clock error,
  *   steady on = Error_Handler.
  * - Status is kept in g_stkey (jlink/status.ps1) and printed over SEGGER
@@ -74,6 +75,7 @@ int main(void)
 
     GPIO_Init();
     Keyscan_Init();
+    Keyboard_Init();
 
     SEGGER_RTT_Init();
     SEGGER_RTT_printf(0, "\r\nSTKEY firmware %x.%02x\r\n", (unsigned) (STKEY_FW_BCD >> 8), (unsigned) (STKEY_FW_BCD & 0xFFU));
