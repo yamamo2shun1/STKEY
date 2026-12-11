@@ -31,6 +31,7 @@
 #include "keyboard.h"
 #include "keyscan.h"
 #include "rgb_led.h"
+#include "stick_input.h"
 #include "sticks.h"
 #include "usb_device.h"
 
@@ -131,9 +132,10 @@ int main(void)
     while (1)
     {
         Keyscan_Task();
+        Sticks_Task();
+        StickInput_Task();
         USB_Task();
         Keyboard_Task();
-        Sticks_Task();
         RgbLed_Task();
 
         const uint32_t now         = HAL_GetTick();

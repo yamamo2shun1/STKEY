@@ -11,6 +11,10 @@
  *   releasing Upper or switching the layout while keys are held does not
  *   leave keys stuck or release them early. (C4NDY_STK clears all keys
  *   when Upper is released.)
+ * - Sticks (stick_input.c): each of the 9 directions of a stick is a key
+ *   with its entry in the stick table of the current layout (no upper
+ *   layer for the sticks). Moving to another direction releases the old
+ *   one first.
  * - KC_LAYOUT switches layout 1 / 2 when pressed. KC_RESET restarts the
  *   keyboard 100ms after it is released.
  * - The modifier byte is the OR of the modifier bits of all held entries
@@ -25,12 +29,16 @@
 #include "keymap.h"
 #include "keyscan.h"
 #include "main.h"
+#include "stick_input.h"
 #include "usb_device.h"
 
 #include <stdbool.h>
 #include <string.h>
 
-#define KEY_SOURCES        (KEYMAP_ROWS * KEYMAP_COLS) /* matrix positions; index = row * 10 + col */
+/* Key sources: matrix positions (row * 10 + col), then stick directions (stick * 9 + direction) */
+#define MATRIX_SOURCES     (KEYMAP_ROWS * KEYMAP_COLS)
+#define STICK_SOURCE(s, d) (MATRIX_SOURCES + ((s) * KEYMAP_STICK_DIRS) + (d))
+#define KEY_SOURCES        (MATRIX_SOURCES + (KEYMAP_STICKS * KEYMAP_STICK_DIRS))
 #define REPORT_KEYS        6U
 #define HID_ERROR_ROLLOVER 0x01U
 #define RESET_DELAY_MS     100U
@@ -49,6 +57,7 @@ typedef struct
 
 static HeldKey held[KEY_SOURCES];
 static uint16_t prev_rows[KEYMAP_ROWS];
+static uint8_t prev_dir[KEYMAP_STICKS] = {STICK_DIR_NONE, STICK_DIR_NONE};
 static uint8_t layout;
 static uint32_t upper_holders; /* held keys whose entry is KC_UPPER */
 
@@ -151,6 +160,28 @@ static void scan_matrix(void)
     }
 }
 
+static void scan_sticks(void)
+{
+    for (uint32_t s = 0; s < KEYMAP_STICKS; s++)
+    {
+        uint8_t const dir = StickInput_GetDirection(s);
+        if (dir == prev_dir[s])
+        {
+            continue;
+        }
+        if (prev_dir[s] != STICK_DIR_NONE)
+        {
+            key_up(STICK_SOURCE(s, prev_dir[s]));
+        }
+        if (dir != STICK_DIR_NONE)
+        {
+            KeyEntry const entry = g_keymap_stick[layout][s][dir];
+            key_down(STICK_SOURCE(s, dir), entry, entry);
+        }
+        prev_dir[s] = dir;
+    }
+}
+
 static void build_report(KeyboardReport* report)
 {
     uint32_t count = 0U;
@@ -215,6 +246,7 @@ void Keyboard_Task(void)
     }
 
     scan_matrix();
+    scan_sticks();
     g_stkey.keymap_layout = layout;
     g_stkey.upper_holders = upper_holders;
 
