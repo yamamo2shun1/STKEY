@@ -11,11 +11,12 @@
  * Direction, as on C4NDY_STK (keyboard.c, controlJoySticks):
  * - Only when the stick is pushed far: radius > 0.90 of 2048 counts.
  * - Angle from the right (0 deg), counter-clockwise:
- *     right  -10 ..  10    up-right   25 ..  65    up    70 .. 110
- *     left   170 .. 190    up-left   115 .. 155    down  -100 .. -80
+ *     right  -15 ..  15    up-right   25 ..  65    up    70 .. 110
+ *     left   165 .. 195    up-left   115 .. 155    down  -100 .. -80
  *                          down-left -155 .. -115  down-right -65 .. -25
  *   Between these sectors there is no direction.
- * Added for STKEY:
+ * Changed for STKEY:
+ * - Right / left are +-15 deg wide (C4NDY_STK: +-10 deg).
  * - Once a direction is on, it stays on down to radius 0.85 (no chatter at
  *   the edge of the radius).
  * - A new direction (or none) is taken after it has been seen for
@@ -36,7 +37,7 @@
 #define DIR_STABLE_MS   10U
 
 /* tan() of the sector limits, angle a folded into 0 .. 90 deg */
-#define TAN_10          0.17633f
+#define TAN_15          0.26795f /* right / left: a < 15 */
 #define TAN_25          0.46631f
 #define TAN_65          2.14451f
 #define TAN_70          2.74748f /* up:   a >= 70 */
@@ -73,7 +74,7 @@ static uint8_t classify(float x, float y, uint8_t current)
     uint32_t row = 1U; /* 0 up, 1 middle, 2 down */
     uint32_t col = 1U; /* 0 left, 1 center, 2 right */
 
-    if (ay < (ax * TAN_10))
+    if (ay < (ax * TAN_15))
     {
         col = (x > 0.0f) ? 2U : 0U; /* right / left */
     }
