@@ -22,6 +22,10 @@ extern "C"
 #define USER_LED_Pin       GPIO_PIN_12
 #define USER_LED_GPIO_Port GPIOB
 
+/* USER_SW (SW42): PB10 -> switch -> GND (C102 to GND), no external pull-up */
+#define USER_SW_Pin        GPIO_PIN_10
+#define USER_SW_GPIO_Port  GPIOB
+
 /* HSE: X1 SG-310SCF (24MHz oscillator) -> R26 -> PF0, used in bypass mode */
 #define HSE_EXPECTED_HZ    24000000UL
 /* HSI16 is +-1% (factory trimmed); allow a margin for the measurement itself */
@@ -48,6 +52,13 @@ extern "C"
         uint32_t sysclk_hz;       /* SystemCoreClock after clock configuration */
         uint32_t css_detected;    /* 1: clock security system fired */
         uint32_t blink_count;     /* incremented on every LED toggle */
+        uint32_t usb_init_ok;     /* 1: HSI48/CRS/USB clock configured and tusb_init() succeeded */
+        uint32_t usb_mounted;     /* 1: configured by the host */
+        uint32_t usb_suspended;   /* 1: bus suspended */
+        uint32_t usb_mount_count; /* number of tud_mount_cb() calls */
+        uint32_t host_leds;       /* last keyboard LED output report (bit1 = Caps Lock) */
+        uint32_t user_sw_presses; /* debounced USER_SW presses */
+        uint32_t keys_sent;       /* key-down reports sent to the host */
     } BringupStatus;
 
     extern volatile BringupStatus g_bringup;

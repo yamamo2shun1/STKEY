@@ -1,7 +1,9 @@
 /**
  ******************************************************************************
  * @file    main.c
- * @brief   STKEY bring-up firmware, step 1: SWD / HSE / status LED
+ * @brief   STKEY bring-up firmware
+ *
+ * Step 1: SWD / HSE / status LED
  *
  * - Starts the 24MHz HSE (SG-310SCF, bypass mode) and measures its frequency
  *   with TIM17 (input MCO = HSE/16) against HSI16 before switching to it.
@@ -11,12 +13,16 @@
  *   steady on = Error_Handler.
  * - Status is kept in g_bringup (read it with the debugger) and printed
  *   over SEGGER RTT channel 0.
+ *
+ * Step 2: USB enumeration (TinyUSB, HID boot keyboard only)
+ * - USER_SW (SW42) sends 'a' while pressed (see usb_hid.c).
  ******************************************************************************
  */
 
 #include "main.h"
 
 #include "SEGGER_RTT.h"
+#include "usb_hid.h"
 
 #define BRINGUP_MAGIC             0x53544B59UL /* "STKY" */
 
@@ -48,7 +54,7 @@ int main(void)
     GPIO_Init();
 
     SEGGER_RTT_Init();
-    SEGGER_RTT_printf(0, "\r\nSTKEY bring-up: SWD / HSE / LED\r\n");
+    SEGGER_RTT_printf(0, "\r\nSTKEY bring-up: SWD / HSE / LED / USB HID\r\n");
 
     if (!HSE_Start())
     {
@@ -88,12 +94,18 @@ int main(void)
     SEGGER_RTT_printf(0, "SYSCLK       : %u Hz (SWS=%u)\r\n", (unsigned) g_bringup.sysclk_hz, (unsigned) g_bringup.sysclk_source);
     SEGGER_RTT_printf(0, "status       : %s\r\n", Bringup_ErrorString(g_bringup.error));
 
+    /* USB does not depend on HSE: the 48MHz clock comes from HSI48 + CRS. */
+    g_bringup.usb_init_ok = USB_Init() ? 1U : 0U;
+    SEGGER_RTT_printf(0, "USB init     : %s\r\n", g_bringup.usb_init_ok ? "OK" : "FAILED");
+
     uint32_t last_toggle = HAL_GetTick();
     uint32_t last_report = last_toggle;
     uint32_t seconds     = 0U;
 
     while (1)
     {
+        USB_Task();
+
         const uint32_t now         = HAL_GetTick();
         const uint32_t half_period = (g_bringup.error == BRINGUP_OK) ? BLINK_HALF_PERIOD_OK_MS : BLINK_HALF_PERIOD_ERR_MS;
 
@@ -108,7 +120,8 @@ int main(void)
         {
             last_report = now;
             seconds++;
-            SEGGER_RTT_printf(0, "alive %u s, SYSCLK %u Hz, %s\r\n", (unsigned) seconds, (unsigned) SystemCoreClock, Bringup_ErrorString(g_bringup.error));
+            SEGGER_RTT_printf(0, "alive %u s, SYSCLK %u Hz, %s, USB %s\r\n", (unsigned) seconds, (unsigned) SystemCoreClock, Bringup_ErrorString(g_bringup.error),
+                              g_bringup.usb_mounted ? (g_bringup.usb_suspended ? "suspended" : "mounted") : "not mounted");
         }
     }
 }
@@ -127,6 +140,11 @@ static void GPIO_Init(void)
     gpio.Pull  = GPIO_NOPULL;
     gpio.Speed = GPIO_SPEED_FREQ_LOW;
     HAL_GPIO_Init(USER_LED_GPIO_Port, &gpio);
+
+    gpio.Pin  = USER_SW_Pin;
+    gpio.Mode = GPIO_MODE_INPUT;
+    gpio.Pull = GPIO_PULLUP;
+    HAL_GPIO_Init(USER_SW_GPIO_Port, &gpio);
 }
 
 /* X1 is an oscillator (not a crystal), so HSE is used in bypass mode. */

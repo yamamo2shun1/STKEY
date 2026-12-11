@@ -22,6 +22,17 @@ file(GLOB SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/Drivers/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal*.c"
 )
 
+# TinyUSB (git submodule, tag 0.21.0): device stack + HID class + STM32 FSDEV driver
+set(TINYUSB_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tinyusb/src")
+list(APPEND SOURCES
+    ${TINYUSB_DIR}/tusb.c
+    ${TINYUSB_DIR}/common/tusb_fifo.c
+    ${TINYUSB_DIR}/device/usbd.c
+    ${TINYUSB_DIR}/class/hid/hid_device.c
+    ${TINYUSB_DIR}/portable/st/stm32_fsdev/dcd_stm32_fsdev.c
+    ${TINYUSB_DIR}/portable/st/stm32_fsdev/fsdev_common.c
+)
+
 set(LINKER_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/STM32G474CETX_FLASH.ld")
 
 add_executable(${PROJECT_NAME} ${SOURCES})
@@ -33,6 +44,7 @@ target_include_directories(${PROJECT_NAME} PRIVATE
     Drivers/STM32G4xx_HAL_Driver/Inc/Legacy
     Drivers/CMSIS/Device/ST/STM32G4xx/Include
     Drivers/CMSIS/Include
+    tinyusb/src
 )
 
 target_compile_definitions(${PROJECT_NAME} PRIVATE

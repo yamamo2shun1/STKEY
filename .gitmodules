@@ -1,0 +1,3 @@
+[submodule "STM32CubeIDE/STKEY_Bringup/tinyusb"]
+	path = STM32CubeIDE/STKEY_Bringup/tinyusb
+	url = https://github.com/hathach/tinyusb
