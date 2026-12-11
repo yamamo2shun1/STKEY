@@ -72,6 +72,10 @@ extern "C"
         uint32_t keymap_layout;   /* 0 = layout 1, 1 = layout 2 (KC_LAYOUT) */
         uint32_t upper_holders;   /* Upper keys held (upper layer active when > 0) */
         uint32_t stick_dir[2];    /* left / right stick direction (0 - 8, 4 = none, see stick_input.h) */
+        uint32_t settings_source; /* 0 = defaults, 1 = loaded from Flash (settings.c) */
+        uint32_t settings_seq;    /* sequence number of the last saved record (0 = none) */
+        uint32_t settings_saves;  /* records written since reset */
+        uint32_t settings_errors; /* failed erase / program / verify */
     } StkeyStatus;
 
     extern volatile StkeyStatus g_stkey;

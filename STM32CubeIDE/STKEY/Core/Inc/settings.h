@@ -1,0 +1,49 @@
+/**
+ ******************************************************************************
+ * @file    settings.h
+ * @brief   STKEY: settings in internal Flash (keymaps, layout, LED values)
+ ******************************************************************************
+ */
+
+#ifndef SETTINGS_H_
+#define SETTINGS_H_
+
+#ifdef __cplusplus
+extern "C"
+{
+#endif
+
+#include "keymap.h"
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/* LED values (stored and read over the configuration HID only, the LEDs are not driven by them) */
+#define SETTINGS_LED_NORMAL 0U
+#define SETTINGS_LED_UPPER  1U
+#define SETTINGS_LED_SHIFT  2U
+#define SETTINGS_LED_COLORS 3U
+
+    /* Load the newest valid record from Flash into the keymaps / layout / LED values (defaults if none). */
+    void Settings_Init(void);
+
+    /* Save the current keymaps, layout and LED values. Takes up to ~200ms when the area has to be erased. */
+    bool Settings_SaveAll(void);
+
+    /* Save only the layout: the keymaps and LED values of the last save are kept (unsaved changes are not stored). */
+    bool Settings_SaveLayout(uint8_t layout);
+
+    /* Defaults into the current values, then save them. */
+    bool Settings_FactoryReset(void);
+
+    /* LED values: layout 0 / 1, colour SETTINGS_LED_*, rgb[3]; intensity 0 .. 255 */
+    void Settings_GetLedColor(uint8_t layout, uint8_t color, uint8_t rgb[3]);
+    void Settings_SetLedColor(uint8_t layout, uint8_t color, const uint8_t rgb[3]);
+    uint8_t Settings_GetIntensity(uint8_t layout);
+    void Settings_SetIntensity(uint8_t layout, uint8_t value);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* SETTINGS_H_ */

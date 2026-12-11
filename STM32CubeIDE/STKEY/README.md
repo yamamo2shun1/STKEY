@@ -3,7 +3,7 @@
 STKEY メイン基板（STM32G474CET6）の本番ファームウェア。
 UF2 ブートローダー（`../STKEY_Boot`）から起動する。単体では動かない。
 
-今はキーボードとして使える段階。キーマップ、レイヤー、スティックは C4NDY STK と同じ形で動くが、エンコーダー、RGB LED、設定用 HID はまだ何もしない。キーマップは初期値だけで、変更や保存はまだできない。
+今はキーボードとして使える段階。キーマップ、レイヤー、スティックは C4NDY STK と同じ形で動き、設定用 HID（Confiseur の通信仕様）でキーマップを読み書きして Flash に保存できる。エンコーダーと RGB LED はまだ何もしない。
 
 ## 書き換え
 
@@ -37,7 +37,7 @@ UF2 ブートローダー（`../STKEY_Boot`）から起動する。単体では�
 | 1 | 設定用 HID（ベンダー定義 0xFF00、レポート ID なし、IN / OUT とも 32 バイト） | OUT 0x02 / IN 0x82、10ms |
 | 2、3 | MIDI（Audio Control + MIDI Streaming、ケーブル 1 本） | OUT 0x03 / IN 0x83、64 バイト |
 
-- 設定用 HID は C4NDY STK と同じ形で、Confiseur の通信仕様（`report[0]` = 0xF0〜0xF3、`report[1]` = 0x00 読み出し / 0x01〜 書き込み）を載せる予定。ブラウザの WebHID からも開ける。今は受け取ったレポートを数えるだけで、返事はしない。
+- 設定用 HID は C4NDY STK と同じ形で、Confiseur の通信仕様を載せている（下の「設定」）。ブラウザの WebHID からも開ける。
 - MIDI はエンコーダー用。今は何も送らない。ホストからのメッセージは読み捨てる。
 - キーボードの LED（Caps Lock など）の出力レポートは `g_stkey.host_leds` に記録する。
 
@@ -67,7 +67,7 @@ C4NDY STK と同じ形にしてあり、Confiseur の TOML（`layouts_STK.toml`�
 - レイアウトは 2 つ（1 = QWERTY、2 = STK の別配列）。それぞれに normal 層、upper 層（4 行 × 10 列）と、スティック 2 本 × 9 方向の表がある。
 - Upper（0xFC）を押している間は upper 層になる。normal 層で Upper のキーは、upper 層でも Upper のまま。
 - キーの割り当ては押したときに決まり、離すまで変わらない。Upper を先に離しても、レイアウトを切り替えても、押したままのキーが残ったり途中で切れたりしない。
-- Layout（0xFE）を押すとレイアウト 1 / 2 を切り替える。電源を切ると 1 に戻る（保存は段階 5）。
+- Layout（0xFE）を押すとレイアウト 1 / 2 を切り替え、そのレイアウトを Flash に保存する。次の起動もそのレイアウトで始まる。
 - Reset（0xF7）を離すと 0.1 秒後に再起動する。
 - 同時に送れるキーは 6 つまで（ブートプロトコル）。7 つ以上のときは 6 枠すべてを ErrorRollOver（0x01）にする。修飾キーは数に入らない。
 - STK のマウス（0xF0〜0xF2）とオーディオ（0xF8〜0xFB、0xFD）のキーは何もしない。
@@ -108,6 +108,31 @@ C4NDY STK と同じ形にしてあり、Confiseur の TOML（`layouts_STK.toml`�
 - STK にあった、スティックを戻したあとキー入力をしばらく無視する処理（countReturnNeutral）は入れていない。
 - 値は `Core/Src/stick_input.c` の先頭にある。
 
+## 設定
+
+設定用 HID（32 バイト、レポート ID なし）で C4NDY STK と同じコマンドを受ける（`Core/Src/config_hid.c`）。
+
+| `report[0]` | `report[1]` | 内容 | 返事 |
+|---|---|---|---|
+| 0xF0〜0xF3 | 0x00 | 今のレイアウトの normal 層の行 0〜3 を読む | 行 |
+| 0xF0〜0xF3 | 0x01 / 0x09 | レイアウト 1 / 2 の normal 層の行を書く | なし |
+| 0xF0〜0xF3 | 0x02 / 0x0A | upper 層の行を書く | なし |
+| 0xF0〜0xF1 | 0x03 / 0x0B | スティック 0（左）/ 1（右）の 9 方向を書く | なし |
+| 0xF0〜0xF2 | 0x04 / 0x0C | LED の色 normal / upper / shift（R, G, B）を書く | なし |
+| 0xF0 | 0x05 / 0x0D | LED の明るさ（0〜255）を書く | なし |
+| | 0x11〜0x15 / 0x19〜0x1D | 上の 0x01〜0x05 / 0x09〜0x0D の読み出し | 値 |
+| 0xF5 | | すべてを Flash に保存 | `[1]` = 0xF5、`[2]` = 0x01（失敗は 0x00） |
+| 0xF6 | | 0.1 秒後に再起動 | `[1]` = 0xF6、`[2]` = 0x01 |
+| 0xF7 | R, G, B | LED の色の確認（今は何もしない） | なし |
+| 0xF8 | 明るさ | 今のレイアウトの LED の明るさ | なし |
+| 0xF9 | | 初期値に戻して保存 | `[1]` = 0xF9、`[2]` = 0x01 |
+
+- 書き込みは `report[2 + 2 × 列]` = キーコード、`report[3 + 2 × 列]` = 修飾キーのビット。返事は `[0]` から同じ並び。
+- 書き込みはすぐ効くが、0xF5 で保存しないと再起動で消える。0xF5 は今のレイアウトも保存する。
+- LED の色と明るさは保存と読み書きだけで、LED にはまだ使わない。
+- 保存先は 0x0807B000〜0x0807EFFF（16KB）。1 回の保存で 440 バイトのレコードを次の空きに書き、起動時は CRC が正しい最後のレコードを使う（なければ初期値）。37 回で一杯になると 16KB を消して先頭から書く（このときだけ約 0.2 秒止まる）。ブートローダーと `jlink/flash.ps1` はこの領域を消さない。
+- Layout キーでの保存は、最後に保存したキーマップのままレイアウトだけを変えて書く（0xF5 していない書き込みは保存しない）。
+
 ## `g_stkey`（状態）
 
 `.\jlink\status.ps1 [Debug|Release]` で、実行中のターゲットを止めずに `g_stkey`、`g_keyscan`、`g_sticks`、`g_enc`、`g_leds` と VTOR を読み出す。引数はターゲットに書いたビルド（シンボルのアドレスを ELF から取る）。
@@ -128,6 +153,8 @@ C4NDY STK と同じ形にしてあり、Confiseur の TOML（`layouts_STK.toml`�
 | `keymap_layout` | 今のレイアウト（0 = レイアウト 1、1 = レイアウト 2） |
 | `upper_holders` | 押されている Upper キーの数（1 以上で upper 層） |
 | `stick_dir` | 左 / 右スティックの方向（0 左上、1 上、2 右上、3 左、4 なし、5 右、6 左下、7 下、8 右下） |
+| `settings_source` | 0 = 初期値、1 = Flash から読んだ |
+| `settings_seq` / `settings_saves` / `settings_errors` | 最後に保存したレコードの番号 / 起動後に保存した回数 / 消去・書き込み・照合の失敗 |
 
 RTT（チャネル 0）には起動時の状態を出す。
 
@@ -148,7 +175,8 @@ cmake --build --preset Release
 | `Core/Src/main.c` | クロック（HSE の確認、170MHz、CSS）、初期化、メインループ、`g_stkey` |
 | `Core/Src/keyboard.c` | キーマップとレイヤーを当てて HID キーボードのレポートを作る |
 | `Core/Src/keymap.c`、`Core/Inc/keymap.h` | キーコード、キーマップの初期値と今のキーマップ |
-| `Core/Src/config_hid.c` | 設定用 HID のレポートを受け取る（Confiseur の通信仕様を載せる場所） |
+| `Core/Src/config_hid.c` | 設定用 HID のコマンド（Confiseur の通信仕様） |
+| `Core/Src/settings.c` | 設定の Flash 保存（0x0807B000〜） |
 | `Core/Src/usb_device.c` | USB の初期化、キーボード・設定用 HID・MIDI の送信、TinyUSB のコールバック |
 | `Core/Src/usb_descriptors.c` | USB ディスクリプタ |
 | `Core/Src/keyscan.c` | キーマトリクス（74HC164 + 74HC165 ×3）、エンコーダーの押し込み |

@@ -15,7 +15,7 @@ extern "C"
 
 #include <stdint.h>
 
-    /* Load the default keymaps and start with layout 1. */
+    /* Load the settings from Flash (defaults if none were saved). */
     void Keyboard_Init(void);
 
     /* Call from the main loop after Keyscan_Task(): applies the keymap and sends a report when it changes. */
@@ -23,6 +23,10 @@ extern "C"
 
     /* Current layout: 0 = layout 1, 1 = layout 2. */
     uint8_t Keyboard_GetLayout(void);
+    void Keyboard_SetLayout(uint8_t new_layout);
+
+    /* Restart the MCU RESET_DELAY_MS (100ms) later, from Keyboard_Task(). */
+    void Keyboard_RequestReset(void);
 
 #ifdef __cplusplus
 }
