@@ -9,6 +9,9 @@
  *   Upper, GUI, Alt, Ctrl, -, -, Left, Down, Up, Right.
  *   (STK: -, GUI, Alt, -, Ctrl, -, Left, Down, Up, Right)
  * - Mouse and audio keys of the STK upper layer are left empty.
+ * - Left stick: up = Tab, right = Upper (STK: up = Upper, right = Tab).
+ * - Right stick: up = Esc, down = Right Ctrl, left = Right Shift, right = Space
+ *   (STK: up = Right Shift, down = Esc, left = Delete, right = Space).
  ******************************************************************************
  */
 
@@ -53,12 +56,12 @@ static const KeyEntry default_upper[KEYMAP_LAYOUTS][KEYMAP_ROWS][KEYMAP_COLS] = 
 /* 3 x 3 per stick: up-left, up, up-right / left, center, right / down-left, down, down-right */
 static const KeyEntry default_stick[KEYMAP_LAYOUTS][KEYMAP_STICKS][KEYMAP_STICK_DIRS] = {
     {
-        {__, K(KC_UPPER), __, K(KC_BS), __, K(KC_TAB), __, K(KC_ENTER), __},        /* left stick */
-        {__, K(KC_RSHIFT), __, K(KC_DELETE), __, K(KC_SPACE), __, K(KC_ESC), __},   /* right stick */
+        {__, K(KC_TAB), __, K(KC_BS), __, K(KC_UPPER), __, K(KC_ENTER), __},        /* left stick */
+        {__, K(KC_ESC), __, K(KC_RSHIFT), __, K(KC_SPACE), __, K(KC_RCONTROL), __}, /* right stick */
     },
     {
-        {__, K(KC_UPPER), __, K(KC_BS), __, K(KC_TAB), __, K(KC_ENTER), __},
-        {__, K(KC_RSHIFT), __, K(KC_DELETE), __, K(KC_SPACE), __, K(KC_ESC), __},
+        {__, K(KC_TAB), __, K(KC_BS), __, K(KC_UPPER), __, K(KC_ENTER), __},
+        {__, K(KC_ESC), __, K(KC_RSHIFT), __, K(KC_SPACE), __, K(KC_RCONTROL), __},
     },
 };
 /* clang-format on */

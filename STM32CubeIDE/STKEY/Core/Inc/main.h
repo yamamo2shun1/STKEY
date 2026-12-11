@@ -71,6 +71,7 @@ extern "C"
         uint32_t config_last_cmd; /* first two bytes of the last one (report[0] << 8 | report[1]) */
         uint32_t keymap_layout;   /* 0 = layout 1, 1 = layout 2 (KC_LAYOUT) */
         uint32_t upper_holders;   /* Upper keys held (upper layer active when > 0) */
+        uint32_t stick_dir[2];    /* left / right stick direction (0 - 8, 4 = none, see stick_input.h) */
     } StkeyStatus;
 
     extern volatile StkeyStatus g_stkey;
