@@ -76,6 +76,9 @@ extern "C"
         uint32_t settings_seq;    /* sequence number of the last saved record (0 = none) */
         uint32_t settings_saves;  /* records written since reset */
         uint32_t settings_errors; /* failed erase / program / verify */
+        uint32_t enc_side;        /* bit n = ENC(n+1) on its right LED / CC (encoder_midi.c) */
+        uint32_t cc_value[2];     /* CC values, left / right side: byte n = ENC(n+1) */
+        uint32_t midi_sent;       /* Control Change messages sent */
     } StkeyStatus;
 
     extern volatile StkeyStatus g_stkey;

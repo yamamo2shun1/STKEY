@@ -1,0 +1,151 @@
+/**
+ ******************************************************************************
+ * @file    encoder_midi.c
+ * @brief   STKEY: encoders -> MIDI Control Change, RGB LEDs below the encoders
+ *
+ * Each encoder has two LEDs below it (left / right, rgb_led.h) and two
+ * Control Change numbers, one per side:
+ *   left  side: ENC1..4 = CC16..19
+ *   right side: ENC1..4 = CC20..23      (MIDI channel 1)
+ * - The LED of the selected side is lit, the other one is off. All
+ *   encoders start on the left side; each push of an encoder switches its
+ *   side (not saved).
+ * - Each detent changes the value of the selected side by 1 (clockwise
+ *   up), limited to 0..127, and sends it as Control Change. The values
+ *   start at 0 (nothing is sent at start-up) and are kept per side, so
+ *   switching back continues from the value left there (not saved).
+ * - LED colour: "normal" LED colour of the current layout scaled by the
+ *   LED intensity of that layout (settings.c, Confiseur led / intensity).
+ * - All LEDs are off while the USB bus is suspended (suspend current).
+ ******************************************************************************
+ */
+
+#include "encoder_midi.h"
+
+#include "encoder.h"
+#include "keyboard.h"
+#include "keyscan.h"
+#include "main.h"
+#include "rgb_led.h"
+#include "settings.h"
+#include "usb_device.h"
+
+#define SIDES          2U
+#define SIDE_LEFT      0U
+#define MIDI_CHANNEL   0U  /* channel 1 */
+#define MIDI_CC_STATUS (0xB0U | MIDI_CHANNEL)
+#define CC_LEFT_BASE   16U /* ENC1..4 left  = CC16..19 */
+#define CC_RIGHT_BASE  20U /* ENC1..4 right = CC20..23 */
+#define CC_MAX         127
+
+static uint8_t side[ENCODER_COUNT];               /* SIDE_LEFT / 1 = right */
+static uint8_t cc_value[ENCODER_COUNT][SIDES];    /* last value per side */
+static uint8_t prev_sw;
+
+static uint8_t cc_number(uint32_t enc, uint32_t s)
+{
+    return (uint8_t) (((s == SIDE_LEFT) ? CC_LEFT_BASE : CC_RIGHT_BASE) + enc);
+}
+
+static void update_status(void)
+{
+    uint32_t sides = 0U;
+    uint32_t left  = 0U;
+    uint32_t right = 0U;
+    for (uint32_t n = 0; n < ENCODER_COUNT; n++)
+    {
+        sides |= (uint32_t) side[n] << n;
+        left |= (uint32_t) cc_value[n][0] << (8U * n);
+        right |= (uint32_t) cc_value[n][1] << (8U * n);
+    }
+    g_stkey.enc_side    = sides;
+    g_stkey.cc_value[0] = left;
+    g_stkey.cc_value[1] = right;
+}
+
+static void update_leds(void)
+{
+    uint8_t rgb[3] = {0U, 0U, 0U};
+
+    if (!USB_Suspended())
+    {
+        uint8_t const layout    = Keyboard_GetLayout();
+        uint32_t const strength = Settings_GetIntensity(layout);
+        Settings_GetLedColor(layout, SETTINGS_LED_NORMAL, rgb);
+        for (uint32_t i = 0; i < 3U; i++)
+        {
+            rgb[i] = (uint8_t) (((uint32_t) rgb[i] * strength + 127U) / 255U);
+        }
+    }
+
+    for (uint32_t n = 0; n < ENCODER_COUNT; n++)
+    {
+        uint32_t const lit = 2U * n + side[n];
+        for (uint32_t s = 0; s < SIDES; s++)
+        {
+            uint32_t const index = 2U * n + s;
+            if (index == lit)
+            {
+                RgbLed_Set(index, rgb[0], rgb[1], rgb[2]);
+            }
+            else
+            {
+                RgbLed_Set(index, 0U, 0U, 0U);
+            }
+        }
+    }
+}
+
+void EncoderMidi_Task(void)
+{
+    static uint32_t last_ms = 0U;
+    uint32_t const now      = HAL_GetTick();
+    if (now == last_ms)
+    {
+        return;
+    }
+    last_ms = now;
+
+    /* Push: switch the side on the press edge. */
+    uint8_t const sw      = Keyscan_GetEncSw();
+    uint8_t const pressed = (uint8_t) (sw & (uint8_t) ~prev_sw);
+    prev_sw               = sw;
+
+    for (uint32_t n = 0; n < ENCODER_COUNT; n++)
+    {
+        if ((pressed & (1U << n)) != 0U)
+        {
+            side[n] ^= 1U;
+        }
+
+        int32_t const detents = Encoder_TakeDetents(n);
+        if (detents == 0)
+        {
+            continue;
+        }
+
+        uint32_t const s = side[n];
+        int32_t value    = (int32_t) cc_value[n][s] + detents;
+        if (value < 0)
+        {
+            value = 0;
+        }
+        else if (value > CC_MAX)
+        {
+            value = CC_MAX;
+        }
+        if ((uint8_t) value == cc_value[n][s])
+        {
+            continue;
+        }
+        cc_value[n][s] = (uint8_t) value;
+
+        if (USB_MidiSend(MIDI_CC_STATUS, cc_number(n, s), cc_value[n][s]))
+        {
+            g_stkey.midi_sent++;
+        }
+    }
+
+    update_status();
+    update_leds();
+}
