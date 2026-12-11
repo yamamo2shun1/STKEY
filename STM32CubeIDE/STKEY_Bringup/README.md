@@ -53,6 +53,16 @@ SW35 / SW36（4 行目の 5・6 列）はスイッチがないため、キーは
 | DMA | DMA1 チャンネル 2、循環モードで `adc_buffer` へ書き込む。DMA は CCM SRAM に届かないので、起動時にバッファの位置を確かめる |
 | 中心値 | 起動 0.1 秒後から 64ms の平均。電源投入直後はスティックに触らない |
 
+### ステップ 5: RGB LED
+
+| 項目 | 内容 |
+|---|---|
+| 接続 | RGB_LED（PA15、TIM8_CH1、AF2）→ ICLED1 の DIN → … → ICLED8（DOUT は開放）。LED は Würth 1312020030000（STK と同じ）、VCC 3.3V 給電 |
+| 配置 | ICLED1〜4 は ENC1・ENC2 の下に左から、ICLED5〜8 は ENC3・ENC4 の下に左から並ぶ |
+| 信号 | 1 個あたり 24 ビット、G・R・B の順、上位ビットから。TIM8 を 170MHz / 12 で動かし、1 ビット 15 カウント（1.06µs）。`1` は 12 カウント（0.85µs）、`0` は 4 カウント（0.28µs）High。タイミングは STK と同じ |
+| 送信 | TIM8 は CCR1 = 0 で常に PWM を出し、フレームの間は PA15 を Low に保つ。フレームは TIM8 の更新イベントで DMA1 チャンネル 3 が次の値を CCR1 のプリロードに書く（値が有効になる 1 ビット前に書くので余裕がある）。最後の値は 0 |
+| テスト表示 | 明るさ 1/8 で、全部赤 → 緑 → 青 → 白（各 1 秒）→ ICLED1〜8 を 1 個ずつ白（各 0.5 秒）を繰り返す。20ms ごとに送り直す |
+
 サブモジュールを含めて取得する:
 
 ```powershell
@@ -115,6 +125,17 @@ git submodule update --init STM32CubeIDE/STKEY_Bringup/tinyusb
 | `center[4]` | 起動時の中心値（測るまでは 0） |
 | `min[4]` / `max[4]` | 中心値を測った後の最小値と最大値 |
 
+### `g_leds`（RGB LED の状態）
+
+| メンバー | 内容 |
+|---|---|
+| `magic` | 初期化後に `0x53544B4C` |
+| `init_ok` | TIM8 と DMA の開始に成功したら 1（TIM8 が 170MHz のときだけ動かす） |
+| `frames_sent` | 送り終えたフレームの数（約 50 回/秒） |
+| `dma_errors` | DMA のエラーの回数 |
+| `busy_skips` | 前のフレームの送信中で送れなかった回数 |
+| `phase` | テスト表示の段階（0〜3 = 赤・緑・青・白、4〜11 = ICLED1〜8） |
+
 ## ビルド
 
 STM32CubeIDE 2.1.1 に同梱のツール（GNU Tools for STM32、Ninja）を `C:\ST\STM32CubeIDE_*` から自動で探す。
@@ -137,7 +158,7 @@ J4 のピン配置: 1=GND、2=NRST、3=GND、4=SWCLK、5=VCC（3.3V、J-Link の
 .\jlink\flash.ps1
 ```
 
-実行中のターゲットを止めずに、`g_bringup`、`g_keyscan`、`g_sticks` と RCC レジスタを読み出す:
+実行中のターゲットを止めずに、`g_bringup`、`g_keyscan`、`g_sticks`、`g_leds` と RCC レジスタを読み出す:
 
 ```powershell
 .\jlink\status.ps1
@@ -167,6 +188,7 @@ RTT（チャネル 0）のログは、GDB Server か J-Link Commander の接続�
 | `Core/Src/stm32g4xx_it.c` | 例外ハンドラ。NMI は CSS 用、USB_HP / USB_LP は TinyUSB へ |
 | `Core/Src/keyscan.c` | キーマトリクスとエンコーダー押し込みのスキャン |
 | `Core/Src/sticks.c` | アナログスティックの ADC と DMA、割り込みハンドラー |
+| `Core/Src/rgb_led.c` | RGB LED の TIM8 と DMA、割り込みハンドラー、テスト表示 |
 | `Core/Src/usb_hid.c` | USB クロック設定、TinyUSB の初期化とコールバック、キーの送信 |
 | `Core/Src/usb_descriptors.c` | USB ディスクリプタ |
 | `Core/Inc/tusb_config.h` | TinyUSB の設定 |

@@ -20,6 +20,8 @@
  * - Keys are sent over USB with a position test map (see usb_hid.c).
  *
  * Step 4: analog sticks on ADC2 with DMA (see sticks.c)
+ *
+ * Step 5: RGB LEDs (ICLED x8, TIM8_CH1 + DMA, see rgb_led.c)
  ******************************************************************************
  */
 
@@ -27,6 +29,7 @@
 
 #include "SEGGER_RTT.h"
 #include "keyscan.h"
+#include "rgb_led.h"
 #include "sticks.h"
 #include "usb_hid.h"
 
@@ -61,7 +64,7 @@ int main(void)
     Keyscan_Init();
 
     SEGGER_RTT_Init();
-    SEGGER_RTT_printf(0, "\r\nSTKEY bring-up: SWD / HSE / LED / USB HID / keys / ADC\r\n");
+    SEGGER_RTT_printf(0, "\r\nSTKEY bring-up: SWD / HSE / LED / USB HID / keys / ADC / RGB LED\r\n");
 
     if (!HSE_Start())
     {
@@ -109,6 +112,10 @@ int main(void)
     const bool sticks_ok = Sticks_Init();
     SEGGER_RTT_printf(0, "ADC init     : %s\r\n", sticks_ok ? "OK" : "FAILED");
 
+    /* After SystemClock_Config(): the LED bit timing assumes TIM8 at 170MHz. */
+    const bool leds_ok = RgbLed_Init();
+    SEGGER_RTT_printf(0, "RGB LED init : %s\r\n", leds_ok ? "OK" : "FAILED");
+
     uint32_t last_toggle = HAL_GetTick();
     uint32_t last_report = last_toggle;
     uint32_t seconds     = 0U;
@@ -118,6 +125,7 @@ int main(void)
         Keyscan_Task();
         USB_Task();
         Sticks_Task();
+        RgbLed_Task();
 
         const uint32_t now         = HAL_GetTick();
         const uint32_t half_period = (g_bringup.error == BRINGUP_OK) ? BLINK_HALF_PERIOD_OK_MS : BLINK_HALF_PERIOD_ERR_MS;
