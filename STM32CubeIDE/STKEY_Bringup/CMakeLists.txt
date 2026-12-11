@@ -22,7 +22,7 @@ file(GLOB SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/Drivers/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal*.c"
 )
 
-set(LINKER_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/STM32G491CETX_FLASH.ld")
+set(LINKER_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/STM32G474CETX_FLASH.ld")
 
 add_executable(${PROJECT_NAME} ${SOURCES})
 
@@ -37,7 +37,7 @@ target_include_directories(${PROJECT_NAME} PRIVATE
 
 target_compile_definitions(${PROJECT_NAME} PRIVATE
     USE_HAL_DRIVER
-    STM32G491xx
+    STM32G474xx
     $<$<CONFIG:Debug>:DEBUG>
 )
 

@@ -1,6 +1,7 @@
 # STKEY_Bringup
 
-STKEY メイン基板の立ち上げ確認用ファームウェア（STM32G491CE）。
+STKEY メイン基板の立ち上げ確認用ファームウェア（STM32G474CE）。
+実装 MCU は STM32G474CET6（f63b8a5 で在庫切れの STM32G4A1 から変更。DEV_ID 0x469 を実機で確認）。
 ブートローダーを使わず、Flash 先頭（0x08000000）から直接起動する。
 
 ## 現在の確認項目（ステップ 1）
@@ -66,7 +67,7 @@ J4 のピン配置: 1=GND、2=NRST、3=GND、4=SWCLK、5=VCC（3.3V、J-Link の
 J-Link GDB Server を起動して、GDB からつなぐ。
 
 ```powershell
-& "C:\Program Files\SEGGER\JLink\JLinkGDBServerCL.exe" -device STM32G491CE -if SWD -speed 4000 -port 2331
+& "C:\Program Files\SEGGER\JLink\JLinkGDBServerCL.exe" -device STM32G474CE -if SWD -speed 4000 -port 2331
 ```
 
 別のターミナルで:
@@ -84,7 +85,8 @@ RTT（チャネル 0）のログは、GDB Server か J-Link Commander の接続�
 | `Core/Src/main.c` | 立ち上げ確認の本体（HSE の起動と実測、クロック設定、LED） |
 | `Core/Src/stm32g4xx_it.c` | 例外ハンドラ。NMI は CSS 用 |
 | `Core/Src/stm32g4xx_hal_msp.c` | PB4 / PB6（ENC1_B / ENC2_B）の UCPD dead battery プルダウンを解除 |
-| `Drivers/` | STM32G4 HAL / CMSIS（C4NDY_STK からコピー。HAL 1.2.4） |
+| `Drivers/` | STM32G4 HAL / CMSIS（C4NDY_STK からコピー。HAL 1.2.4。`stm32g474xx.h` は cmsis-device-g4 v1.2.4 から取得） |
+| `Core/Startup/startup_stm32g474xx.s` | cmsis-device-g4 v1.2.4 のテンプレート |
 | `Core/Src/SEGGER_RTT*.c` | SEGGER RTT（C4NDY_STK からコピー） |
-| `STM32G491CETX_FLASH.ld` | Flash 512KB 全体を使う。ブートローダー用の分割はしていない |
+| `STM32G474CETX_FLASH.ld` | Flash 512KB 全体と RAM 128KB（SRAM1＋SRAM2＋CCM SRAM の連続エイリアス）を使う。ブートローダー用の分割はしていない |
 | `jlink/` | J-Link 用の書き込み・状態読み出しスクリプト |
