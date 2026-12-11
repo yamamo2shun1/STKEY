@@ -18,7 +18,7 @@ extern "C"
 #include <stdbool.h>
 #include <stdint.h>
 
-/* LED values (stored and read over the configuration HID only, the LEDs are not driven by them) */
+/* LED values: the encoder LEDs use the normal colour and the intensity of the current layout (encoder_midi.c) */
 #define SETTINGS_LED_NORMAL 0U
 #define SETTINGS_LED_UPPER  1U
 #define SETTINGS_LED_SHIFT  2U

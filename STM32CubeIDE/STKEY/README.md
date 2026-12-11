@@ -3,7 +3,7 @@
 STKEY メイン基板（STM32G474CET6）の本番ファームウェア。
 UF2 ブートローダー（`../STKEY_Boot`）から起動する。単体では動かない。
 
-今はキーボードとして使える段階。キーマップ、レイヤー、スティックは C4NDY STK と同じ形で動き、設定用 HID（Confiseur の通信仕様）でキーマップを読み書きして Flash に保存できる。エンコーダーと RGB LED はまだ何もしない。
+今はキーボードとして使える段階。キーマップ、レイヤー、スティックは C4NDY STK と同じ形で動き、設定用 HID（Confiseur の通信仕様）でキーマップを読み書きして Flash に保存できる。エンコーダーは MIDI の Control Change を送り、RGB LED は選んでいる側を表示する。
 
 ## 書き換え
 
@@ -38,7 +38,7 @@ UF2 ブートローダー（`../STKEY_Boot`）から起動する。単体では�
 | 2、3 | MIDI（Audio Control + MIDI Streaming、ケーブル 1 本） | OUT 0x03 / IN 0x83、64 バイト |
 
 - 設定用 HID は C4NDY STK と同じ形で、Confiseur の通信仕様を載せている（下の「設定」）。ブラウザの WebHID からも開ける。
-- MIDI はエンコーダー用。今は何も送らない。ホストからのメッセージは読み捨てる。
+- MIDI はエンコーダー用（下の「エンコーダーと MIDI」）。ホストからのメッセージは読み捨てる。
 - キーボードの LED（Caps Lock など）の出力レポートは `g_stkey.host_leds` に記録する。
 
 ## 動作
@@ -108,6 +108,21 @@ C4NDY STK と同じ形にしてあり、Confiseur の TOML（`layouts_STK.toml`�
 - STK にあった、スティックを戻したあとキー入力をしばらく無視する処理（countReturnNeutral）は入れていない。
 - 値は `Core/Src/stick_input.c` の先頭にある。
 
+## エンコーダーと MIDI
+
+各エンコーダーの下に LED が 2 つ（左・右）あり、それぞれに Control Change の番号が付いている（`Core/Src/encoder_midi.c`）。
+
+| | ENC1 | ENC2 | ENC3 | ENC4 |
+|---|---|---|---|---|
+| 左（LED） | CC16（ICLED1） | CC17（ICLED3） | CC18（ICLED5） | CC19（ICLED7） |
+| 右（LED） | CC20（ICLED2） | CC21（ICLED4） | CC22（ICLED6） | CC23（ICLED8） |
+
+- MIDI チャンネルは 1。
+- 起動時はすべて左。エンコーダーを押すたびに左右が入れ替わり、選んでいる側の LED だけが点く。左右の選択は保存しない。
+- 1 クリックで選んでいる側の値を 1 変え（時計回りで増える）、0〜127 に収めて Control Change で送る。値が変わらないとき（端）は送らない。
+- 値は起動時 0（起動時には何も送らない）。左右それぞれ値を覚えていて、切り替えて戻るとその値から続く。保存はしない。
+- LED の色は設定の normal の色と明るさ（今のレイアウトのもの）。USB のサスペンド中は消す。
+
 ## 設定
 
 設定用 HID（32 バイト、レポート ID なし）で C4NDY STK と同じコマンドを受ける（`Core/Src/config_hid.c`）。
@@ -123,13 +138,13 @@ C4NDY STK と同じ形にしてあり、Confiseur の TOML（`layouts_STK.toml`�
 | | 0x11〜0x15 / 0x19〜0x1D | 上の 0x01〜0x05 / 0x09〜0x0D の読み出し | 値 |
 | 0xF5 | | すべてを Flash に保存 | `[1]` = 0xF5、`[2]` = 0x01（失敗は 0x00） |
 | 0xF6 | | 0.1 秒後に再起動 | `[1]` = 0xF6、`[2]` = 0x01 |
-| 0xF7 | R, G, B | LED の色の確認（今は何もしない） | なし |
+| 0xF7 | R, G, B | LED の色の確認（何もしない） | なし |
 | 0xF8 | 明るさ | 今のレイアウトの LED の明るさ | なし |
 | 0xF9 | | 初期値に戻して保存 | `[1]` = 0xF9、`[2]` = 0x01 |
 
 - 書き込みは `report[2 + 2 × 列]` = キーコード、`report[3 + 2 × 列]` = 修飾キーのビット。返事は `[0]` から同じ並び。
 - 書き込みはすぐ効くが、0xF5 で保存しないと再起動で消える。0xF5 は今のレイアウトも保存する。
-- LED の色と明るさは保存と読み書きだけで、LED にはまだ使わない。
+- エンコーダーの LED には、今のレイアウトの normal の色と明るさを使う（0xF8 もすぐ反映される）。upper / shift の色は保存と読み書きだけ。初期値は白、明るさ 50%（0x80）。
 - 保存先は 0x0807B000〜0x0807EFFF（16KB）。1 回の保存で 440 バイトのレコードを次の空きに書き、起動時は CRC が正しい最後のレコードを使う（なければ初期値）。37 回で一杯になると 16KB を消して先頭から書く（このときだけ約 0.2 秒止まる）。ブートローダーと `jlink/flash.ps1` はこの領域を消さない。
 - Layout キーでの保存は、最後に保存したキーマップのままレイアウトだけを変えて書く（0xF5 していない書き込みは保存しない）。
 
@@ -155,6 +170,9 @@ C4NDY STK と同じ形にしてあり、Confiseur の TOML（`layouts_STK.toml`�
 | `stick_dir` | 左 / 右スティックの方向（0 左上、1 上、2 右上、3 左、4 なし、5 右、6 左下、7 下、8 右下） |
 | `settings_source` | 0 = 初期値、1 = Flash から読んだ |
 | `settings_seq` / `settings_saves` / `settings_errors` | 最後に保存したレコードの番号 / 起動後に保存した回数 / 消去・書き込み・照合の失敗 |
+| `enc_side` | エンコーダーの選んでいる側（bit n = ENC(n+1) が右） |
+| `cc_value` | 左側 / 右側の CC の値（バイト n = ENC(n+1)） |
+| `midi_sent` | 送った Control Change の数 |
 
 RTT（チャネル 0）には起動時の状態を出す。
 
@@ -184,6 +202,7 @@ cmake --build --preset Release
 | `Core/Src/stick_input.c` | スティックの値から 9 方向を判定する |
 | `Core/Src/rgb_led.c` | RGB LED（ICLED ×8、TIM8_CH1 + DMA） |
 | `Core/Src/encoder.c` | エンコーダー（TIM7 4kHz で読む） |
+| `Core/Src/encoder_midi.c` | エンコーダーの Control Change と、その下の RGB LED |
 | `Core/Inc/tusb_config.h` | TinyUSB の設定 |
 | `Drivers/`、`Core/Startup/`、`Core/Src/system_stm32g4xx.c`、`Core/Src/SEGGER_RTT*.c` | `STKEY_Bringup` からコピー |
 | `tinyusb/` | TinyUSB 0.21.0（git submodule） |

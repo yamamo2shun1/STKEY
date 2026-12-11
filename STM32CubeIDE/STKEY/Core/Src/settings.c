@@ -291,7 +291,7 @@ static void load_defaults(void)
     Keyboard_SetLayout(0U);
     for (uint32_t l = 0; l < KEYMAP_LAYOUTS; l++)
     {
-        led_intensity[l] = 0xFFU;
+        led_intensity[l] = 0x80U; /* 50% */
         memcpy(led_color[l], default_led, sizeof(default_led));
     }
 }

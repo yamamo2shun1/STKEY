@@ -29,8 +29,9 @@
  *   colour = r, g, b; intensity = 0 - 255.
  * - Writes change the keymaps in RAM and take effect at once; 0xF5 saves
  *   them (plus the current layout and the LED values) in Flash.
- * - The LED colours / intensities are only stored and read back: the LEDs
- *   are not driven by them yet, so 0xF7 does nothing.
+ * - The encoder LEDs use the normal colour and the intensity of the
+ *   current layout (encoder_midi.c); upper / shift colours are only stored.
+ *   0xF7 (colour check) does nothing.
  * - With save 0xF5 failing, the reply is [1]=0xF5 [2]=0x00 (C4NDY_STK has
  *   no failure reply; Confiseur only checks [1]).
  * - Unknown commands, bad rows and short reports are ignored.

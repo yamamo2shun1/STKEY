@@ -13,7 +13,7 @@
  *   timing needs TIM8 at 170MHz).
  * - USB composite device: keyboard + configuration HID + MIDI
  *   (usb_device.c, usb_descriptors.c). Keymap and layers: keyboard.c,
- *   keymap.c.
+ *   keymap.c. Encoders -> MIDI CC and the RGB LEDs: encoder_midi.c.
  * - USER_LED (PB12): Caps Lock (on while the host sets Caps Lock, off
  *   while not configured or suspended), 5Hz blink = HSE/clock error,
  *   steady on = Error_Handler.
@@ -29,6 +29,7 @@
 
 #include "SEGGER_RTT.h"
 #include "encoder.h"
+#include "encoder_midi.h"
 #include "keyboard.h"
 #include "keyscan.h"
 #include "rgb_led.h"
@@ -137,6 +138,7 @@ int main(void)
         StickInput_Task();
         USB_Task();
         Keyboard_Task();
+        EncoderMidi_Task();
         RgbLed_Task();
 
         if (g_stkey.error == STKEY_OK)

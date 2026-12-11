@@ -30,6 +30,7 @@ Write-Host '  +20 init_ok (bit0 USB, bit1 sticks, bit2 LEDs, bit3 encoders), usb
 Write-Host '  +30 host_leds, keys_sent, config_reports, config_last_cmd'
 Write-Host '  +40 keymap_layout (0 = layout 1), upper_holders, stick_dir[2] (0 UL 1 U 2 UR / 3 L 4 none 5 R / 6 DL 7 D 8 DR)'
 Write-Host '  +50 settings_source (1 = from Flash), settings_seq, settings_saves, settings_errors'
+Write-Host '  +60 enc_side (bit n = ENC n+1 right), cc_value left (byte n = ENC n+1), cc_value right, midi_sent'
 Write-Host "g_keyscan @ 0x$keys : magic, scan_count, raw[4], keys[4], enc_sw, unexpected"
 Write-Host "g_sticks @ 0x$sticks : magic, init_ok, dma_cycles, adc_errors, raw[4], center[4], center_ok (J1 X, J1 Y, J2 X, J2 Y)"
 Write-Host "g_enc @ 0x$enc : magic, init_ok, sample_count, states, position[4], invalid[4]"
@@ -37,7 +38,7 @@ Write-Host "g_leds @ 0x$leds : magic, init_ok, frames_sent, dma_errors, busy_ski
 Write-Host 'SCB VTOR @ 0xE000ED08 (0x08008000 = started by the bootloader)'
 # J-Link Commander takes the item count in hex.
 Invoke-JLinkScript @(
-    "mem32 0x$stkey 0x18",
+    "mem32 0x$stkey 0x1C",
     "mem32 0x$keys 0xC",
     "mem32 0x$sticks 0xD",
     "mem32 0x$enc 0xC",
