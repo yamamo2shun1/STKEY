@@ -18,6 +18,8 @@
  *
  * Step 3: key scan (74HC164 + 74HC165 x3, see keyscan.c)
  * - Keys are sent over USB with a position test map (see usb_hid.c).
+ *
+ * Step 4: analog sticks on ADC2 with DMA (see sticks.c)
  ******************************************************************************
  */
 
@@ -25,6 +27,7 @@
 
 #include "SEGGER_RTT.h"
 #include "keyscan.h"
+#include "sticks.h"
 #include "usb_hid.h"
 
 #define BRINGUP_MAGIC             0x53544B59UL /* "STKY" */
@@ -58,7 +61,7 @@ int main(void)
     Keyscan_Init();
 
     SEGGER_RTT_Init();
-    SEGGER_RTT_printf(0, "\r\nSTKEY bring-up: SWD / HSE / LED / USB HID\r\n");
+    SEGGER_RTT_printf(0, "\r\nSTKEY bring-up: SWD / HSE / LED / USB HID / keys / ADC\r\n");
 
     if (!HSE_Start())
     {
@@ -102,6 +105,10 @@ int main(void)
     g_bringup.usb_init_ok = USB_Init() ? 1U : 0U;
     SEGGER_RTT_printf(0, "USB init     : %s\r\n", g_bringup.usb_init_ok ? "OK" : "FAILED");
 
+    /* After SystemClock_Config(): the ADC12 kernel clock is SYSCLK. */
+    const bool sticks_ok = Sticks_Init();
+    SEGGER_RTT_printf(0, "ADC init     : %s\r\n", sticks_ok ? "OK" : "FAILED");
+
     uint32_t last_toggle = HAL_GetTick();
     uint32_t last_report = last_toggle;
     uint32_t seconds     = 0U;
@@ -110,6 +117,7 @@ int main(void)
     {
         Keyscan_Task();
         USB_Task();
+        Sticks_Task();
 
         const uint32_t now         = HAL_GetTick();
         const uint32_t half_period = (g_bringup.error == BRINGUP_OK) ? BLINK_HALF_PERIOD_OK_MS : BLINK_HALF_PERIOD_ERR_MS;

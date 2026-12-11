@@ -1,4 +1,4 @@
-# Read g_bringup, g_keyscan and the RCC registers from the running target
+# Read g_bringup, g_keyscan, g_sticks and the RCC registers from the running target
 # over SWD (the core is not halted).
 #   .\jlink\status.ps1 [Debug|Release]
 param([string]$Config = 'Debug')
@@ -19,6 +19,7 @@ function Get-SymbolAddress([string]$Name) {
 
 $bringup = Get-SymbolAddress 'g_bringup'
 $keyscan = Get-SymbolAddress 'g_keyscan'
+$sticks  = Get-SymbolAddress 'g_sticks'
 
 Write-Host "g_bringup @ 0x$bringup :"
 Write-Host '  +00 magic, error, hse_ready, hse_measured_hz'
@@ -31,6 +32,12 @@ Write-Host '  +10 raw[2], raw[3], keys[0], keys[1]'
 Write-Host '  +20 keys[2], keys[3], seen[0], seen[1]'
 Write-Host '  +30 seen[2], seen[3], enc_sw, enc_sw_seen'
 Write-Host '  +40 seen_count, unexpected'
+Write-Host "g_sticks @ 0x$sticks (order J1 X, J1 Y, J2 X, J2 Y) :"
+Write-Host '  +00 magic, init_ok, dma_cycles, adc_errors'
+Write-Host '  +10 raw[4]'
+Write-Host '  +20 center[4]'
+Write-Host '  +30 min[4]'
+Write-Host '  +40 max[4]'
 Write-Host 'RCC_CR @ 0x40021000 (HSEON=bit16, HSERDY=bit17, HSEBYP=bit18, CSSON=bit19, PLLRDY=bit25)'
 Write-Host 'RCC_CFGR @ 0x40021008 (SWS = bits[3:2], 3 = PLL)'
 Write-Host 'RCC_PLLCFGR @ 0x4002100C'
@@ -38,6 +45,7 @@ Write-Host 'RCC_PLLCFGR @ 0x4002100C'
 Invoke-JLinkScript @(
     "mem32 0x$bringup 0xF",
     "mem32 0x$keyscan 0x12",
+    "mem32 0x$sticks 0x14",
     'mem32 0x40021000 1',
     'mem32 0x40021008 1',
     'mem32 0x4002100C 1'

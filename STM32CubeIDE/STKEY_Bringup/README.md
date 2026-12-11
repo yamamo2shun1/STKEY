@@ -42,6 +42,17 @@ SW35 / SW36（4 行目の 5・6 列）はスイッチがないため、キーは
 
 短い待ち時間は SysTick のカウンタで測る。DWT の CYCCNT は、J-Link が切断時に DEMCR.TRCENA を消すと止まって待ちから抜けられなくなるので使わない。
 
+### ステップ 4: ADC（アナログスティック）
+
+| 項目 | 内容 |
+|---|---|
+| 接続 | J1 / J2（JST SH 4 ピン）からジョイスティック基板（STKEY-Stick、ADA-2765）へ。1 = VCC、2 = X、3 = Y、4 = GND |
+| チャンネル | J1: X = PB2（ADC2_IN12）、Y = PA0（ADC2_IN1）。J2: X = PA4（ADC2_IN17）、Y = PA5（ADC2_IN13）。並びは STK と同じ（STK の PA1 のボリュームはない） |
+| 基準電圧 | VREF+ = VCC（FB4 経由）。スティックの電源と同じ 3.3V なので比率で読める |
+| ADC | ADC2、クロック SYSCLK / 4 = 42.5MHz、12 ビット、サンプリング 640.5 サイクル、オーバーサンプリング 16 回 >> 4。4 チャンネルを連続で変換し、一巡は約 1ms |
+| DMA | DMA1 チャンネル 2、循環モードで `adc_buffer` へ書き込む。DMA は CCM SRAM に届かないので、起動時にバッファの位置を確かめる |
+| 中心値 | 起動 0.1 秒後から 64ms の平均。電源投入直後はスティックに触らない |
+
 サブモジュールを含めて取得する:
 
 ```powershell
@@ -90,6 +101,20 @@ git submodule update --init STM32CubeIDE/STKEY_Bringup/tinyusb
 | `seen_count` | 押されたことがあるキーの数（全部押すと 38） |
 | `unexpected` | スイッチのない位置で押下を検出した回数 |
 
+### `g_sticks`（アナログスティックの状態）
+
+配列の並びは J1 X、J1 Y、J2 X、J2 Y。値は 0〜4095。
+
+| メンバー | 内容 |
+|---|---|
+| `magic` | 初期化後に `0x53544B53` |
+| `init_ok` | ADC の較正と DMA の開始に成功したら 1 |
+| `dma_cycles` | 4 チャンネルの変換が一巡した回数（約 1000 回/秒） |
+| `adc_errors` | ADC のエラー（オーバーラン、DMA エラー）の回数 |
+| `raw[4]` | 最新の値 |
+| `center[4]` | 起動時の中心値（測るまでは 0） |
+| `min[4]` / `max[4]` | 中心値を測った後の最小値と最大値 |
+
 ## ビルド
 
 STM32CubeIDE 2.1.1 に同梱のツール（GNU Tools for STM32、Ninja）を `C:\ST\STM32CubeIDE_*` から自動で探す。
@@ -112,7 +137,7 @@ J4 のピン配置: 1=GND、2=NRST、3=GND、4=SWCLK、5=VCC（3.3V、J-Link の
 .\jlink\flash.ps1
 ```
 
-実行中のターゲットを止めずに、`g_bringup` と RCC レジスタを読み出す:
+実行中のターゲットを止めずに、`g_bringup`、`g_keyscan`、`g_sticks` と RCC レジスタを読み出す:
 
 ```powershell
 .\jlink\status.ps1
@@ -141,6 +166,7 @@ RTT（チャネル 0）のログは、GDB Server か J-Link Commander の接続�
 | `Core/Src/main.c` | 立ち上げ確認の本体（HSE の起動と実測、クロック設定、LED） |
 | `Core/Src/stm32g4xx_it.c` | 例外ハンドラ。NMI は CSS 用、USB_HP / USB_LP は TinyUSB へ |
 | `Core/Src/keyscan.c` | キーマトリクスとエンコーダー押し込みのスキャン |
+| `Core/Src/sticks.c` | アナログスティックの ADC と DMA、割り込みハンドラー |
 | `Core/Src/usb_hid.c` | USB クロック設定、TinyUSB の初期化とコールバック、キーの送信 |
 | `Core/Src/usb_descriptors.c` | USB ディスクリプタ |
 | `Core/Inc/tusb_config.h` | TinyUSB の設定 |
