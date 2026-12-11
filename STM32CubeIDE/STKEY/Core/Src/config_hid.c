@@ -21,6 +21,7 @@
  *   0xF7         r, g, b    LED colour check (ignored, see below)  -
  *   0xF8         value      LED intensity of the current layout    -
  *   0xF9                    factory reset (defaults, saved)        [1]=0xF9 [2]=0x01
+ *   0xFA         'U','F','2' restart into UF2 mode (100ms later)   [1]=0xFA [2]=0x01
  *
  * - Write payload: report[2 + 2 * col] = key code, report[3 + 2 * col] =
  *   modifier bits (M_*); LED colour report[2..4] = r, g, b; intensity
@@ -34,6 +35,10 @@
  *   0xF7 (colour check) does nothing.
  * - With save 0xF5 failing, the reply is [1]=0xF5 [2]=0x00 (C4NDY_STK has
  *   no failure reply; Confiseur only checks [1]).
+ * - 0xFA (STKEY only) is for the browser configurator: it writes
+ *   BOOT_REQUEST_MAGIC to TAMP backup register 0 and restarts; the
+ *   bootloader (STKEY_Boot) clears it and enters UF2 mode. report[1..3] must
+ *   be 'U', 'F', '2'.
  * - Unknown commands, bad rows and short reports are ignored.
  *
  * Runs in tud_task() (main loop context), like Keyboard_Task(): no locking
@@ -57,6 +62,10 @@
 #define CMD_LED_CHECK     0xF7U
 #define CMD_INTENSITY     0xF8U
 #define CMD_FACTORY_RESET 0xF9U
+#define CMD_UF2_MODE      0xFAU
+
+/* Same value and register as BOOT_REQUEST_MAGIC in STKEY_Boot/Core/Inc/boot_config.h */
+#define BOOT_REQUEST_MAGIC 0x32465542UL /* "BUF2" */
 
 #define SEL_READ_CURRENT  0x00U
 #define SEL_LAYOUT2       0x08U /* added to the layout 1 selectors */
@@ -78,6 +87,21 @@ static void reply_status(uint8_t cmd, bool ok)
     data[1]                              = cmd;
     data[2]                              = ok ? 0x01U : 0x00U;
     reply(data);
+}
+
+/*
+ * Leave BOOT_REQUEST_MAGIC in TAMP backup register 0 for the bootloader. The
+ * register keeps its value over the system reset (Keyboard_RequestReset).
+ */
+static void request_uf2_mode(void)
+{
+    __HAL_RCC_PWR_CLK_ENABLE();
+    __HAL_RCC_RTCAPB_CLK_ENABLE();
+    HAL_PWR_EnableBkUpAccess();
+    (void) PWR->CR1; /* DBP set before the write */
+    TAMP->BKP0R = BOOT_REQUEST_MAGIC;
+    (void) TAMP->BKP0R;
+    HAL_PWR_DisableBkUpAccess();
 }
 
 static void read_entries(const KeyEntry* entries, uint32_t count)
@@ -224,6 +248,14 @@ void ConfigHid_OnReport(const uint8_t* report, uint16_t len)
         break;
     case CMD_FACTORY_RESET:
         reply_status(CMD_FACTORY_RESET, Settings_FactoryReset());
+        break;
+    case CMD_UF2_MODE:
+        if ((report[1] == 'U') && (report[2] == 'F') && (report[3] == '2'))
+        {
+            request_uf2_mode();
+            reply_status(CMD_UF2_MODE, true);
+            Keyboard_RequestReset();
+        }
         break;
     default:
         break;
