@@ -34,7 +34,17 @@ list(APPEND SOURCES
     ${TINYUSB_DIR}/portable/st/stm32_fsdev/fsdev_common.c
 )
 
-set(LINKER_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/STM32G474CETX_FLASH.ld")
+# OFF: whole Flash from 0x08000000 (written with J-Link, no bootloader).
+# ON : application region of the UF2 bootloader (STKEY_Boot) at 0x08008000,
+#      and a .uf2 file is generated as well.
+option(STKEY_BOOT_APP "Build for the STKEY UF2 bootloader" OFF)
+
+if (STKEY_BOOT_APP)
+    set(LINKER_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/STM32G474CETX_APP.ld")
+    set(APP_BASE 0x08008000)
+else ()
+    set(LINKER_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/STM32G474CETX_FLASH.ld")
+endif ()
 
 add_executable(${PROJECT_NAME} ${SOURCES})
 
@@ -51,6 +61,7 @@ target_include_directories(${PROJECT_NAME} PRIVATE
 target_compile_definitions(${PROJECT_NAME} PRIVATE
     USE_HAL_DRIVER
     STM32G474xx
+    $<$<BOOL:${STKEY_BOOT_APP}>:VECT_TAB_OFFSET=0x00008000U>
     $<$<CONFIG:Debug>:DEBUG>
 )
 
@@ -80,3 +91,12 @@ add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
     COMMAND ${CMAKE_SIZE} $<TARGET_FILE:${PROJECT_NAME}>
     COMMENT "Generating ${PROJECT_NAME}.hex / .bin"
 )
+
+if (STKEY_BOOT_APP)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+        COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/../tools/bin2uf2.py
+                --base ${APP_BASE} ${PROJECT_BINARY_DIR}/${PROJECT_NAME}.bin ${PROJECT_BINARY_DIR}/${PROJECT_NAME}.uf2
+        COMMENT "Generating ${PROJECT_NAME}.uf2"
+    )
+endif ()
