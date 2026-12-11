@@ -14,7 +14,8 @@
  * - USB composite device: keyboard + configuration HID + MIDI
  *   (usb_device.c, usb_descriptors.c). Keymap and layers: keyboard.c,
  *   keymap.c.
- * - USER_LED (PB12): 1Hz blink = OK, 5Hz blink = HSE/clock error,
+ * - USER_LED (PB12): Caps Lock (on while the host sets Caps Lock, off
+ *   while not configured or suspended), 5Hz blink = HSE/clock error,
  *   steady on = Error_Handler.
  * - Status is kept in g_stkey (jlink/status.ps1) and printed over SEGGER
  *   RTT channel 0 at start-up.
@@ -42,8 +43,8 @@
 #define HSE_MEASURE_CAPTURES          512U /* number of captured periods to average (~2.7ms) */
 #define HSE_MEASURE_TIMEOUT_OVERFLOWS 5U   /* TIM17 overflows (~20ms) */
 
-#define BLINK_HALF_PERIOD_OK_MS   500U
 #define BLINK_HALF_PERIOD_ERR_MS  100U
+#define HOST_LED_CAPS_LOCK        (1UL << 1) /* keyboard LED output report */
 
 volatile StkeyStatus g_stkey;
 
@@ -138,13 +139,19 @@ int main(void)
         Keyboard_Task();
         RgbLed_Task();
 
-        const uint32_t now         = HAL_GetTick();
-        const uint32_t half_period = (g_stkey.error == STKEY_OK) ? BLINK_HALF_PERIOD_OK_MS : BLINK_HALF_PERIOD_ERR_MS;
-
-        if ((now - last_toggle) >= half_period)
+        if (g_stkey.error == STKEY_OK)
         {
-            last_toggle = now;
-            HAL_GPIO_TogglePin(USER_LED_GPIO_Port, USER_LED_Pin);
+            bool const caps_lock = (g_stkey.usb_mounted != 0U) && (g_stkey.usb_suspended == 0U) && ((g_stkey.host_leds & HOST_LED_CAPS_LOCK) != 0U);
+            HAL_GPIO_WritePin(USER_LED_GPIO_Port, USER_LED_Pin, caps_lock ? GPIO_PIN_SET : GPIO_PIN_RESET);
+        }
+        else
+        {
+            const uint32_t now = HAL_GetTick();
+            if ((now - last_toggle) >= BLINK_HALF_PERIOD_ERR_MS)
+            {
+                last_toggle = now;
+                HAL_GPIO_TogglePin(USER_LED_GPIO_Port, USER_LED_Pin);
+            }
         }
     }
 }

@@ -49,7 +49,7 @@ UF2 ブートローダー（`../STKEY_Boot`）から起動する。単体では�
 | スティック | 9 方向に分け、キーマップのスティックの表のキーとして送る（下の「スティック」） |
 | エンコーダー | 回転の検出だけ（`g_enc.position`）。押し込みはキースキャンで読む（`g_keyscan.enc_sw`） |
 | RGB LED | すべて消灯 |
-| USER_LED（D43、PB12） | 1Hz の点滅 = 正常、5Hz の点滅 = HSE / クロックの異常、点灯 = Error_Handler |
+| USER_LED（D43、PB12） | Caps Lock（ホストが Caps Lock をオンにしている間点灯。USB がつながっていないときとサスペンド中は消灯）、5Hz の点滅 = HSE / クロックの異常、点灯 = Error_Handler |
 
 ## 起動
 
