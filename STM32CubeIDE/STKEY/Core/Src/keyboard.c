@@ -1,56 +1,202 @@
 /**
  ******************************************************************************
  * @file    keyboard.c
- * @brief   STKEY: key matrix -> USB HID keyboard reports
+ * @brief   STKEY: keymap, layers and USB HID keyboard reports
  *
- * Skeleton: one fixed layer with the position map of the bring-up firmware
- * (US layout positions: 1..0 / q..p / a..; / z x c v - - m , . /), boot
- * protocol report with up to 6 keys. Keymap, layers and modifiers are
- * implemented in the next step.
+ * Keymap format and function keys as on C4NDY_STK (see keymap.h):
+ * - A key looks up the normal layer of the current layout; while an Upper
+ *   key is held, the upper layer. A key whose normal entry is KC_UPPER is
+ *   always an Upper key.
+ * - The entry is taken when the key goes down and kept until it goes up, so
+ *   releasing Upper or switching the layout while keys are held does not
+ *   leave keys stuck or release them early. (C4NDY_STK clears all keys
+ *   when Upper is released.)
+ * - KC_LAYOUT switches layout 1 / 2 when pressed. KC_RESET restarts the
+ *   keyboard 100ms after it is released.
+ * - The modifier byte is the OR of the modifier bits of all held entries
+ *   and of the held modifier keys (0xE0 - 0xE7). Other codes 0x04 - 0xDF go
+ *   into the 6 key slots; with more than 6 keys every slot is
+ *   ErrorRollOver (0x01), as the boot keyboard protocol requires.
  ******************************************************************************
  */
 
 #include "keyboard.h"
 
+#include "keymap.h"
 #include "keyscan.h"
 #include "main.h"
-#include "tusb.h"
 #include "usb_device.h"
 
+#include <stdbool.h>
 #include <string.h>
 
-/* Row 1 = top, column 1 = left (SW1 = top left). Row 4 columns 5 / 6 have no switch. */
-static uint8_t const default_keymap[KEYSCAN_ROWS][KEYSCAN_COLS] = {
-    {HID_KEY_1, HID_KEY_2, HID_KEY_3, HID_KEY_4, HID_KEY_5, HID_KEY_6, HID_KEY_7, HID_KEY_8, HID_KEY_9, HID_KEY_0},
-    {HID_KEY_Q, HID_KEY_W, HID_KEY_E, HID_KEY_R, HID_KEY_T, HID_KEY_Y, HID_KEY_U, HID_KEY_I, HID_KEY_O, HID_KEY_P},
-    {HID_KEY_A, HID_KEY_S, HID_KEY_D, HID_KEY_F, HID_KEY_G, HID_KEY_H, HID_KEY_J, HID_KEY_K, HID_KEY_L, HID_KEY_SEMICOLON},
-    {HID_KEY_Z, HID_KEY_X, HID_KEY_C, HID_KEY_V, HID_KEY_NONE, HID_KEY_NONE, HID_KEY_M, HID_KEY_COMMA, HID_KEY_PERIOD, HID_KEY_SLASH},
-};
+#define KEY_SOURCES        (KEYMAP_ROWS * KEYMAP_COLS) /* matrix positions; index = row * 10 + col */
+#define REPORT_KEYS        6U
+#define HID_ERROR_ROLLOVER 0x01U
+#define RESET_DELAY_MS     100U
 
-static uint8_t sent_keycodes[6];
-
-/* Build a 6-key report from the debounced matrix. Returns the number of pressed keys. */
-static uint32_t build_keycodes(uint8_t keycode[6])
+typedef struct
 {
-    uint32_t pressed = 0U;
-    memset(keycode, 0, 6);
+    uint8_t modifiers;
+    uint8_t keys[REPORT_KEYS];
+} KeyboardReport;
 
-    for (uint32_t row = 0; row < KEYSCAN_ROWS; row++)
+typedef struct
+{
+    KeyEntry entry; /* taken when the key went down */
+    bool down;
+} HeldKey;
+
+static HeldKey held[KEY_SOURCES];
+static uint16_t prev_rows[KEYMAP_ROWS];
+static uint8_t layout;
+static uint32_t upper_holders; /* held keys whose entry is KC_UPPER */
+
+static KeyboardReport sent;
+static bool reset_pending;
+static uint32_t reset_ms;
+
+static bool is_modifier_key(uint8_t code)
+{
+    return (code >= KC_LCONTROL) && (code <= KC_RGUI);
+}
+
+/* Codes that go into the key slots (keyboard page usages, no error codes / modifiers / function codes). */
+static bool is_report_key(uint8_t code)
+{
+    return (code >= 0x04U) && (code < KC_LCONTROL);
+}
+
+static void key_down(uint32_t source, KeyEntry normal, KeyEntry upper)
+{
+    KeyEntry const entry = ((normal.code != KC_UPPER) && (upper_holders > 0U)) ? upper : normal;
+
+    held[source].entry = entry;
+    held[source].down  = true;
+
+    switch (entry.code)
     {
-        uint16_t const keys = Keyscan_GetRow(row);
-        for (uint32_t col = 0; col < KEYSCAN_COLS; col++)
+    case KC_UPPER:
+        upper_holders++;
+        break;
+    case KC_LAYOUT:
+        layout = (uint8_t) ((layout + 1U) % KEYMAP_LAYOUTS);
+        break;
+    default:
+        break;
+    }
+
+    if (USB_Suspended())
+    {
+        /* Host enabled remote wakeup: request resume, the report follows after resume. */
+        USB_RemoteWakeup();
+    }
+}
+
+static void key_up(uint32_t source)
+{
+    if (!held[source].down)
+    {
+        return;
+    }
+    held[source].down = false;
+
+    switch (held[source].entry.code)
+    {
+    case KC_UPPER:
+        if (upper_holders > 0U)
         {
-            if (((keys & (1U << col)) != 0U) && (default_keymap[row][col] != HID_KEY_NONE))
+            upper_holders--;
+        }
+        break;
+    case KC_RESET:
+        reset_pending = true;
+        reset_ms      = HAL_GetTick();
+        break;
+    default:
+        break;
+    }
+}
+
+static void scan_matrix(void)
+{
+    for (uint32_t row = 0; row < KEYMAP_ROWS; row++)
+    {
+        uint16_t const keys    = Keyscan_GetRow(row);
+        uint16_t const changed = (uint16_t) (keys ^ prev_rows[row]);
+        if (changed == 0U)
+        {
+            continue;
+        }
+        prev_rows[row] = keys;
+
+        for (uint32_t col = 0; col < KEYMAP_COLS; col++)
+        {
+            uint16_t const bit = (uint16_t) (1U << col);
+            if ((changed & bit) == 0U)
             {
-                if (pressed < 6U)
-                {
-                    keycode[pressed] = default_keymap[row][col];
-                }
-                pressed++;
+                continue;
+            }
+
+            uint32_t const source = row * KEYMAP_COLS + col;
+            if ((keys & bit) != 0U)
+            {
+                key_down(source, g_keymap_normal[layout][row][col], g_keymap_upper[layout][row][col]);
+            }
+            else
+            {
+                key_up(source);
             }
         }
     }
-    return pressed;
+}
+
+static void build_report(KeyboardReport* report)
+{
+    uint32_t count = 0U;
+    memset(report, 0, sizeof(*report));
+
+    for (uint32_t i = 0; i < KEY_SOURCES; i++)
+    {
+        if (!held[i].down)
+        {
+            continue;
+        }
+        KeyEntry const entry = held[i].entry;
+
+        report->modifiers |= entry.modifiers;
+        if (is_modifier_key(entry.code))
+        {
+            report->modifiers |= (uint8_t) (1U << (entry.code - KC_LCONTROL));
+        }
+        else if (is_report_key(entry.code))
+        {
+            bool duplicate = false;
+            for (uint32_t k = 0; (k < count) && (k < REPORT_KEYS); k++)
+            {
+                duplicate = duplicate || (report->keys[k] == entry.code);
+            }
+            if (!duplicate)
+            {
+                if (count < REPORT_KEYS)
+                {
+                    report->keys[count] = entry.code;
+                }
+                count++;
+            }
+        }
+    }
+
+    if (count > REPORT_KEYS)
+    {
+        memset(report->keys, HID_ERROR_ROLLOVER, sizeof(report->keys));
+    }
+}
+
+void Keyboard_Init(void)
+{
+    Keymap_LoadDefaults();
+    layout = 0U;
 }
 
 void Keyboard_Task(void)
@@ -63,27 +209,34 @@ void Keyboard_Task(void)
     }
     last_ms = now;
 
-    uint8_t keycode[6];
-    uint32_t const pressed = build_keycodes(keycode);
-
-    if ((pressed > 0U) && USB_Suspended())
+    if (reset_pending && ((now - reset_ms) >= RESET_DELAY_MS))
     {
-        /* Host enabled remote wakeup: request resume, report after resume. */
-        USB_RemoteWakeup();
+        NVIC_SystemReset();
+    }
+
+    scan_matrix();
+    g_stkey.keymap_layout = layout;
+    g_stkey.upper_holders = upper_holders;
+
+    KeyboardReport report;
+    build_report(&report);
+
+    if ((memcmp(&report, &sent, sizeof(report)) == 0) || USB_Suspended() || !USB_KeyboardReady())
+    {
         return;
     }
 
-    if ((memcmp(keycode, sent_keycodes, sizeof(sent_keycodes)) == 0) || !USB_KeyboardReady())
+    if (USB_KeyboardSend(report.modifiers, report.keys))
     {
-        return;
-    }
-
-    if (USB_KeyboardSend(0U, keycode))
-    {
-        memcpy(sent_keycodes, keycode, sizeof(sent_keycodes));
-        if (pressed > 0U)
+        sent = report;
+        if ((report.modifiers != 0U) || (report.keys[0] != 0U))
         {
             g_stkey.keys_sent++;
         }
     }
+}
+
+uint8_t Keyboard_GetLayout(void)
+{
+    return layout;
 }
