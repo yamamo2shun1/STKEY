@@ -4,6 +4,7 @@
  * @brief   STKEY UF2 bootloader
  *
  * Power-on (HSI16, nothing else initialised):
+ * - request from the application   -> UF2 mode (TAMP->BKP0R, see uf2_requested())
  * - SW42 (USER_SW, PB10) held      -> UF2 mode
  * - application check fails        -> UF2 mode (reason in g_boot.app_check)
  * - otherwise                      -> jump to the application at BOOT_APP_BASE
@@ -43,6 +44,7 @@ volatile BootStatus g_boot;
 
 static uint32_t last_write_ms;
 
+static bool uf2_requested(void);
 static bool user_switch_held(void);
 static void jump_to_application(void) __attribute__((noreturn));
 static void uf2_mode(BootEntryReason reason, BootAppCheck check) __attribute__((noreturn));
@@ -53,6 +55,11 @@ static void reset_to_application(void) __attribute__((noreturn));
 
 int main(void)
 {
+    if (uf2_requested())
+    {
+        uf2_mode(BOOT_ENTRY_REQUEST, Boot_CheckApplication());
+    }
+
     if (user_switch_held())
     {
         uf2_mode(BOOT_ENTRY_SWITCH, Boot_CheckApplication());
@@ -65,6 +72,34 @@ int main(void)
     }
 
     uf2_mode(BOOT_ENTRY_APP_INVALID, check);
+}
+
+/*
+ * The application asks for UF2 mode by writing BOOT_REQUEST_MAGIC to TAMP
+ * backup register 0 and resetting. The backup registers keep their value
+ * over a system reset and are cleared at power-on (backup domain reset).
+ * The flag is cleared here, so the next reset starts the application again,
+ * and the PWR / RTCAPB clocks and DBP are put back to their reset state.
+ */
+static bool uf2_requested(void)
+{
+    __HAL_RCC_PWR_CLK_ENABLE();
+    __HAL_RCC_RTCAPB_CLK_ENABLE();
+
+    bool const requested = (TAMP->BKP0R == BOOT_REQUEST_MAGIC);
+    if (requested)
+    {
+        HAL_PWR_EnableBkUpAccess();
+        (void) PWR->CR1; /* DBP set before the write */
+        TAMP->BKP0R = 0U;
+        (void) TAMP->BKP0R;
+        HAL_PWR_DisableBkUpAccess();
+    }
+
+    __HAL_RCC_RTCAPB_CLK_DISABLE();
+    __HAL_RCC_PWR_CLK_DISABLE();
+
+    return requested;
 }
 
 /*

@@ -48,4 +48,11 @@
 /* USER_SW (SW42, PB10, active low, internal pull-up, 100nF across the switch) */
 #define BOOT_SW_RELEASE_TIMEOUT_MS 50U
 
+/*
+ * UF2 mode requested by the application (configuration HID command 0xFA):
+ * the application writes this value to TAMP backup register 0 and resets.
+ * Same value as BOOT_REQUEST_MAGIC in STKEY/Core/Src/config_hid.c.
+ */
+#define BOOT_REQUEST_MAGIC     0x32465542UL /* "BUF2" */
+
 #endif /* BOOT_CONFIG_H */

@@ -14,7 +14,7 @@ if (-not $line) { throw 'Symbol g_boot not found in ELF.' }
 $boot = ($line -split ' ')[0]
 
 Write-Host "g_boot @ 0x$boot :"
-Write-Host '  +00 magic, entry_reason (1 = SW42, 2 = no valid app), app_check, page_size'
+Write-Host '  +00 magic, entry_reason (1 = SW42, 2 = no valid app, 3 = app request), app_check, page_size'
 Write-Host '  +10 usb_init_ok, usb_mounted, blocks_written, blocks_expected'
 Write-Host '  +20 blocks_duplicate, blocks_rejected, flash_errors, image_size'
 Write-Host '  +30 image_crc, complete (1 = done, 2 = metadata write failed)'

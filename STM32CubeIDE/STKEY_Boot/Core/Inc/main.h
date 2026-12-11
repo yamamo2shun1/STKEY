@@ -30,6 +30,7 @@ extern "C"
         BOOT_ENTRY_NONE = 0,
         BOOT_ENTRY_SWITCH,      /* SW42 held while the board was powered */
         BOOT_ENTRY_APP_INVALID, /* see BootStatus.app_check */
+        BOOT_ENTRY_REQUEST,     /* requested by the application (BOOT_REQUEST_MAGIC) */
     } BootEntryReason;
 
     /* Bootloader status: read it with the debugger (jlink/status.ps1). */
