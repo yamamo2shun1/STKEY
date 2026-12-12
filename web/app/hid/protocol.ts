@@ -131,6 +131,46 @@ export function decodeVersion(data: Uint8Array): number | null {
   return data[2] | (data[3] << 8);
 }
 
+export interface DeviceInfo {
+  version: number; // BCD (bcdDevice)
+  resetFlags: number; // RCC_CSR >> 24 at start-up (firmware 0.9.1: 0)
+  bootCount: number; // starts since power-on (firmware 0.9.1: 0 = not reported)
+}
+
+/** Whole reply to 0xFC. null if the reply is for another command. */
+export function decodeDeviceInfo(data: Uint8Array): DeviceInfo | null {
+  const version = decodeVersion(data);
+  if (version === null || data.length < 9) return null;
+  return {
+    version,
+    resetFlags: data[4],
+    bootCount: (data[5] | (data[6] << 8) | (data[7] << 16) | (data[8] << 24)) >>> 0,
+  };
+}
+
+/** g_stkey.reset_flags bits (STKEY_RESET_* in main.h). A power-on sets BOR and PIN too. */
+export const RESET_OBL = 0x02;
+export const RESET_PIN = 0x04;
+export const RESET_BOR = 0x08;
+export const RESET_SFT = 0x10;
+export const RESET_IWDG = 0x20;
+export const RESET_WWDG = 0x40;
+export const RESET_LPWR = 0x80;
+
+/** Why STKEY last started, from the 0xFC reply. null when the firmware does not report it. */
+export function resetReason(info: DeviceInfo): string | null {
+  if (info.bootCount === 0) return null;
+  const f = info.resetFlags;
+  if (f & RESET_IWDG) return "Watchdog reset";
+  if (f & RESET_WWDG) return "Window watchdog reset";
+  if (f & RESET_LPWR) return "Low-power reset";
+  if (f & RESET_SFT) return "Software restart (firmware update, Reset key or restart command)";
+  if (f & RESET_BOR) return info.bootCount === 1 ? "Power-on" : "Supply voltage drop (brown-out)";
+  if (f & RESET_OBL) return "Option byte load";
+  if (f & RESET_PIN) return "Reset button (NRST)";
+  return "Unknown";
+}
+
 /** BCD 0xJJMN -> "JJ.M.N" (0x0091 -> "0.9.1", 0x0100 -> "1.0.0"). */
 export function formatVersion(bcd: number): string {
   const digits = (v: number) => (v >> 4) * 10 + (v & 0x0f);

@@ -19,6 +19,9 @@
  *   steady on = Error_Handler.
  * - Status is kept in g_stkey (jlink/status.ps1) and printed over SEGGER
  *   RTT channel 0 at start-up.
+ * - Why the MCU restarted (RCC_CSR reset flags) and how many times it has
+ *   started since power-on (TAMP BKP1R) are recorded at start-up, for the
+ *   configurator (config_hid.c, 0xFC) to show.
  *
  * Hardware drivers (keyscan.c, sticks.c, rgb_led.c, encoder.c) are ported
  * from STKEY_Bringup, where they were verified on the board.
@@ -56,6 +59,26 @@ static bool SystemClock_Config(void);
 static void SystemClock_RecordStatus(void);
 static const char* Stkey_ErrorString(StkeyError error);
 
+/*
+ * Record the reset flags (then clear them) and count the starts in TAMP BKP1R
+ * (BKP0R is the UF2 request, config_hid.c). The backup registers keep their
+ * value over a system reset and are cleared when the power goes away, so
+ * boot_count = 1 means "first start since power-on". The bootloader leaves
+ * both alone.
+ */
+static void record_reset(void)
+{
+    g_stkey.reset_flags = RCC->CSR >> 24;
+    SET_BIT(RCC->CSR, RCC_CSR_RMVF);
+
+    __HAL_RCC_PWR_CLK_ENABLE();
+    __HAL_RCC_RTCAPB_CLK_ENABLE();
+    HAL_PWR_EnableBkUpAccess();
+    uint32_t const count = TAMP->BKP1R + 1U;
+    TAMP->BKP1R          = count;
+    g_stkey.boot_count   = count;
+}
+
 /* Run Init and record it in g_stkey.init_ok. */
 static void init_module(bool (*init)(void), uint32_t bit, const char* name)
 {
@@ -75,6 +98,7 @@ int main(void)
 
     /* Runs on HSI16 after reset; SysTick 1ms is configured here. */
     HAL_Init();
+    record_reset();
 
     GPIO_Init();
     Keyscan_Init();
@@ -82,6 +106,7 @@ int main(void)
 
     SEGGER_RTT_Init();
     SEGGER_RTT_printf(0, "\r\nSTKEY firmware %x.%02x\r\n", (unsigned) (STKEY_FW_BCD >> 8), (unsigned) (STKEY_FW_BCD & 0xFFU));
+    SEGGER_RTT_printf(0, "reset flags  : 0x%02x, start %u since power-on\r\n", (unsigned) g_stkey.reset_flags, (unsigned) g_stkey.boot_count);
 
     if (!HSE_Start())
     {

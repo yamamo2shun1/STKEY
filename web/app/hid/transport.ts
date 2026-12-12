@@ -27,10 +27,11 @@ import {
   CMD_SAVE,
   CMD_UF2_MODE,
   decodeSticks,
-  decodeVersion,
+  decodeDeviceInfo,
   STICKS_REPORT,
   VERSION_REPORT,
   type DeviceConfig,
+  type DeviceInfo,
   type KeyEntry,
   type LayoutConfig,
   type Rgb,
@@ -167,11 +168,11 @@ export class StkeyTransport {
     return this.exclusive(() => this.command(FACTORY_RESET_REPORT, CMD_FACTORY_RESET));
   }
 
-  /** Firmware version as BCD (0xFC), or null when the firmware does not answer (0.9.0 and earlier). */
-  readVersion(): Promise<number | null> {
+  /** Firmware version and why it last started (0xFC), or null when the firmware does not answer (0.9.0 and earlier). */
+  readDeviceInfo(): Promise<DeviceInfo | null> {
     return this.exclusive(async () => {
       try {
-        return decodeVersion(await this.request(VERSION_REPORT, (d) => decodeVersion(d) !== null, VERSION_TIMEOUT_MS));
+        return decodeDeviceInfo(await this.request(VERSION_REPORT, (d) => decodeDeviceInfo(d) !== null, VERSION_TIMEOUT_MS));
       } catch {
         return null;
       }

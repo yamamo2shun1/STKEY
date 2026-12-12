@@ -23,7 +23,7 @@
  *   0xF9                    factory reset (defaults, saved)        [1]=0xF9 [2]=0x01
  *   0xFA         'U','F','2' restart into UF2 mode (100ms later)   [1]=0xFA [2]=0x01
  *   0xFB                    read the sticks (input test)           see below
- *   0xFC                    read the firmware version              [1]=0xFC [2..3]=STKEY_FW_BCD
+ *   0xFC                    read the firmware version and reset    [1]=0xFC [2..3]=STKEY_FW_BCD, see below
  *
  * - Write payload: report[2 + 2 * col] = key code, report[3 + 2 * col] =
  *   modifier bits (M_*); LED colour report[2..4] = r, g, b; intensity
@@ -49,7 +49,9 @@
  *   g_stkey.stick_dir), then [14..21] the raw ADC values (uint16 little
  *   endian) of J1 X, J1 Y, J2 X, J2 Y.
  * - 0xFC (STKEY only): [2..3] = STKEY_FW_BCD, little endian (0x0091 = 0.9.1,
- *   the USB bcdDevice).
+ *   the USB bcdDevice), [4] = g_stkey.reset_flags (STKEY_RESET_*, why the
+ *   MCU last restarted), [5..8] = g_stkey.boot_count (uint32 little endian,
+ *   starts since power-on). Firmware 0.9.1 sends 0 in [4..8].
  * - Unknown commands, bad rows and short reports are ignored.
  *
  * Runs in tud_task() (main loop context), like Keyboard_Task(): no locking
@@ -310,6 +312,9 @@ void ConfigHid_OnReport(const uint8_t* report, uint16_t len)
         uint8_t data[USB_CONFIG_REPORT_SIZE] = {0};
         data[1]                              = CMD_VERSION;
         put_u16(&data[2], (uint16_t) STKEY_FW_BCD);
+        data[4] = (uint8_t) g_stkey.reset_flags;
+        put_u16(&data[5], (uint16_t) (g_stkey.boot_count & 0xFFFFU));
+        put_u16(&data[7], (uint16_t) (g_stkey.boot_count >> 16));
         reply(data);
         break;
     }

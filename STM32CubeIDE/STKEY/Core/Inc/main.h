@@ -26,8 +26,8 @@ extern "C"
 #define USER_SW_Pin        GPIO_PIN_10
 #define USER_SW_GPIO_Port  GPIOB
 
-/* Firmware version, BCD (USB bcdDevice): 0x0091 = 0.9.1 */
-#define STKEY_FW_BCD       0x0091U
+/* Firmware version, BCD (USB bcdDevice): 0x0092 = 0.9.2 */
+#define STKEY_FW_BCD       0x0092U
 
 /* HSE: X1 SG-310SCF (24MHz oscillator) -> R26 -> PF0, used in bypass mode */
 #define HSE_EXPECTED_HZ    24000000UL
@@ -49,6 +49,15 @@ extern "C"
 #define STKEY_INIT_STICKS  (1UL << 1) /* ADC2 + DMA */
 #define STKEY_INIT_LEDS    (1UL << 2) /* TIM8 + DMA (needs TIM8 at 170MHz) */
 #define STKEY_INIT_ENCODER (1UL << 3) /* TIM7 sampling */
+
+    /* g_stkey.reset_flags bits (RCC_CSR >> 24). A power-on sets BOR and PIN too. */
+#define STKEY_RESET_OBL    (1UL << 1) /* option byte load */
+#define STKEY_RESET_PIN    (1UL << 2) /* NRST pin (also set by every other reset) */
+#define STKEY_RESET_BOR    (1UL << 3) /* power-on or brown-out */
+#define STKEY_RESET_SFT    (1UL << 4) /* software (NVIC_SystemReset) */
+#define STKEY_RESET_IWDG   (1UL << 5) /* independent watchdog */
+#define STKEY_RESET_WWDG   (1UL << 6) /* window watchdog */
+#define STKEY_RESET_LPWR   (1UL << 7) /* low-power */
 
     /* Inspect this structure from the debugger (symbol g_stkey, see jlink/status.ps1). */
     typedef struct
@@ -79,6 +88,8 @@ extern "C"
         uint32_t enc_side;        /* bit n = ENC(n+1) on its right LED / CC (encoder_midi.c) */
         uint32_t cc_value[2];     /* CC values, left / right side: byte n = ENC(n+1) */
         uint32_t midi_sent;       /* Control Change messages sent */
+        uint32_t reset_flags;     /* RCC_CSR bits 31..24 at start-up (STKEY_RESET_*), why the MCU last restarted */
+        uint32_t boot_count;      /* starts since the backup domain was powered up (TAMP BKP1R), 1 = first since power-on */
     } StkeyStatus;
 
     extern volatile StkeyStatus g_stkey;

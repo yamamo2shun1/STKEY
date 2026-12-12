@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   CMD_STICKS,
+  decodeDeviceInfo,
   decodeKeys,
   decodeStatus,
   decodeSticks,
@@ -17,6 +18,7 @@ import {
   hasSwitch,
   hexToRgb,
   REPORT_SIZE,
+  resetReason,
   rgbToHex,
   SAVE_REPORT,
   SEL_INTENSITY,
@@ -142,4 +144,17 @@ test("0xFC reads the firmware version (BCD, as bcdDevice)", () => {
   assert.equal(formatVersion(0x1023), "10.2.3");
   data[1] = 0xfb;
   assert.equal(decodeVersion(data), null);
+});
+
+test("0xFC also reports why STKEY last started", () => {
+  const data = new Uint8Array(REPORT_SIZE);
+  data.set([0x00, 0xfc, 0x92, 0x00, 0x0c, 0x01, 0x00, 0x00, 0x00]);
+  const info = decodeDeviceInfo(data);
+  assert.deepEqual(info, { version: 0x0092, resetFlags: 0x0c, bootCount: 1 });
+  assert.equal(resetReason(info), "Power-on");
+  assert.equal(resetReason({ ...info, bootCount: 3 }), "Supply voltage drop (brown-out)");
+  assert.match(resetReason({ ...info, resetFlags: 0x14, bootCount: 2 }), /^Software restart/);
+  assert.equal(resetReason({ ...info, resetFlags: 0x04, bootCount: 2 }), "Reset button (NRST)");
+  assert.equal(resetReason({ ...info, resetFlags: 0x24, bootCount: 2 }), "Watchdog reset");
+  assert.equal(resetReason({ version: 0x0091, resetFlags: 0, bootCount: 0 }), null);
 });

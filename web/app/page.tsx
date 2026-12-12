@@ -8,6 +8,7 @@ import {
   configsEqual,
   formatVersion,
   hasSwitch,
+  resetReason,
   hexToRgb,
   rgbToHex,
   ROWS,
@@ -256,25 +257,34 @@ export default function Page() {
     );
   };
 
-  const renderFirmware = () => (
-    <section className="card" aria-labelledby="fw-title">
-      <p className="card-label">Device</p>
-      <h2 id="fw-title">Firmware and defaults</h2>
-      <p className="fw-version">
-        Firmware{" "}
-        <strong>{stkey.firmwareVersion !== null ? `v${formatVersion(stkey.firmwareVersion)}` : "v0.9.0 or earlier"}</strong>
-      </p>
-      <p>UF2 mode turns STKEY into the STKEYBOOT drive so that a new firmware file can be copied to it.</p>
-      <div className="actions">
-        <button type="button" className="ghost-button" disabled={busy} onClick={() => setConfirm("uf2")}>
-          <Download size={14} /> Enter UF2 mode
-        </button>
-        <button type="button" className="ghost-button danger-button" disabled={busy} onClick={() => setConfirm("reset")}>
-          <RotateCcw size={14} /> Factory reset
-        </button>
-      </div>
-    </section>
-  );
+  const renderFirmware = () => {
+    const info = stkey.deviceInfo;
+    const reason = info ? resetReason(info) : null;
+    return (
+      <section className="card" aria-labelledby="fw-title">
+        <p className="card-label">Device</p>
+        <h2 id="fw-title">Firmware and defaults</h2>
+        <p className="fw-version">
+          Firmware{" "}
+          <strong>{info ? `v${formatVersion(info.version)}` : "v0.9.0 or earlier"}</strong>
+        </p>
+        {info && reason && (
+          <p className="fw-version">
+            Last start <strong>{reason}</strong> · start {info.bootCount} since power-on
+          </p>
+        )}
+        <p>UF2 mode turns STKEY into the STKEYBOOT drive so that a new firmware file can be copied to it.</p>
+        <div className="actions">
+          <button type="button" className="ghost-button" disabled={busy} onClick={() => setConfirm("uf2")}>
+            <Download size={14} /> Enter UF2 mode
+          </button>
+          <button type="button" className="ghost-button danger-button" disabled={busy} onClick={() => setConfirm("reset")}>
+            <RotateCcw size={14} /> Factory reset
+          </button>
+        </div>
+      </section>
+      );
+  };
 
   const renderConfirm = () => {
     if (!confirm) return null;
