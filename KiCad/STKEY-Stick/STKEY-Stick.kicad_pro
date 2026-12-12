@@ -596,7 +596,7 @@
       "netlist": "",
       "plot": "",
       "specctra_dsn": "",
-      "step": "",
+      "step": "STKEY-Stick.step",
       "vrml": ""
     },
     "page_layout_descr_file": ""
