@@ -14,7 +14,7 @@ C4NDY STK をベースにした、ジョイスティック付きキーボード�
 
 - [仕様整理 v0.1](docs/spec-v0.1.md) — 決定事項と未決定事項の集約
 - [回路設計スタートメモ](docs/circuit-design-start.md) — 現行STKのピン割り当てと新仕様での設計開始点
-- [STKEY Configurator](web/README.md) — ブラウザ（WebHID）でキーマップと LED を変える設定ツール
+- [STKEY Configurator](web/README.md) — ブラウザ（WebHID）でキーマップと LED を変える設定ツール（https://stkey.jumbleq.io/）
 
 ## ベースプロジェクト
 
