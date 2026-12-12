@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { DeviceConfig } from "./protocol.ts";
+import type { DeviceConfig, SticksReading } from "./protocol.ts";
 import { HID_FILTERS, isConfigInterface, StkeyTransport } from "./transport.ts";
 
 export type ConnectionStatus =
@@ -22,6 +22,7 @@ export function useStkey() {
   const [status, setStatus] = useState<ConnectionStatus>("checking");
   const [busy, setBusy] = useState<BusyAction>(null);
   const [deviceConfig, setDeviceConfig] = useState<DeviceConfig | null>(null);
+  const [firmwareVersion, setFirmwareVersion] = useState<number | null>(null); // BCD, null = unknown
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const transportRef = useRef<StkeyTransport | null>(null);
@@ -43,6 +44,7 @@ export function useStkey() {
       try {
         await transport.open();
         const config = await transport.readConfig();
+        setFirmwareVersion(await transport.readVersion());
         setDeviceConfig(config);
         updateStatus("connected");
         setNotice(null);
@@ -64,6 +66,7 @@ export function useStkey() {
       transportRef.current = null;
       if (transport) await transport.close().catch(() => undefined);
       setDeviceConfig(null);
+      setFirmwareVersion(null);
       updateStatus(next);
     },
     [updateStatus],
@@ -175,6 +178,13 @@ export function useStkey() {
     }
   }, [run]);
 
+  /** For the input test: not marked busy, and errors are left to the caller. */
+  const readSticks = useCallback(async (): Promise<SticksReading> => {
+    const transport = transportRef.current;
+    if (!transport) throw new Error("STKEY is not connected");
+    return transport.readSticks();
+  }, []);
+
   const enterUf2Mode = useCallback(async () => {
     try {
       updateStatus("uf2");
@@ -190,6 +200,7 @@ export function useStkey() {
     status,
     busy,
     deviceConfig,
+    firmwareVersion,
     error,
     notice,
     connect,
@@ -198,6 +209,7 @@ export function useStkey() {
     writeAndSave,
     factoryReset,
     enterUf2Mode,
+    readSticks,
     clearMessages: () => {
       setError(null);
       setNotice(null);

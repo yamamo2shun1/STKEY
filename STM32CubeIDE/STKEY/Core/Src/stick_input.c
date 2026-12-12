@@ -131,3 +131,16 @@ uint8_t StickInput_GetDirection(uint32_t stick)
 {
     return (stick < STICK_INPUT_COUNT) ? direction[stick] : STICK_DIR_NONE;
 }
+
+bool StickInput_GetPosition(uint32_t stick, int16_t* x, int16_t* y)
+{
+    *x = 0;
+    *y = 0;
+    if ((stick >= STICK_INPUT_COUNT) || !Sticks_CenterReady())
+    {
+        return false;
+    }
+    *x = (int16_t) ((int32_t) Sticks_GetCenter(axes[stick].x) - (int32_t) Sticks_GetRaw(axes[stick].x));
+    *y = (int16_t) ((int32_t) Sticks_GetRaw(axes[stick].y) - (int32_t) Sticks_GetCenter(axes[stick].y));
+    return true;
+}

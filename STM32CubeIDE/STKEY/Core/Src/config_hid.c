@@ -22,6 +22,8 @@
  *   0xF8         value      LED intensity of the current layout    -
  *   0xF9                    factory reset (defaults, saved)        [1]=0xF9 [2]=0x01
  *   0xFA         'U','F','2' restart into UF2 mode (100ms later)   [1]=0xFA [2]=0x01
+ *   0xFB                    read the sticks (input test)           see below
+ *   0xFC                    read the firmware version              [1]=0xFC [2..3]=STKEY_FW_BCD
  *
  * - Write payload: report[2 + 2 * col] = key code, report[3 + 2 * col] =
  *   modifier bits (M_*); LED colour report[2..4] = r, g, b; intensity
@@ -39,6 +41,15 @@
  *   BOOT_REQUEST_MAGIC to TAMP backup register 0 and restarts; the
  *   bootloader (STKEY_Boot) clears it and enters UF2 mode. report[1..3] must
  *   be 'U', 'F', '2'.
+ * - 0xFB (STKEY only) is for the input test of the browser configurator.
+ *   Reply: [1]=0xFB, [2] bit0 = rest position measured, [3] = current
+ *   layout (0 / 1), then for the left and the right stick at [4] / [9]:
+ *   x, y (int16 little endian, ADC counts from the rest position, right and
+ *   up > 0, 0 until measured) and the direction (0 - 8, 4 = none; as
+ *   g_stkey.stick_dir), then [14..21] the raw ADC values (uint16 little
+ *   endian) of J1 X, J1 Y, J2 X, J2 Y.
+ * - 0xFC (STKEY only): [2..3] = STKEY_FW_BCD, little endian (0x0091 = 0.9.1,
+ *   the USB bcdDevice).
  * - Unknown commands, bad rows and short reports are ignored.
  *
  * Runs in tud_task() (main loop context), like Keyboard_Task(): no locking
@@ -52,6 +63,8 @@
 #include "keymap.h"
 #include "main.h"
 #include "settings.h"
+#include "stick_input.h"
+#include "sticks.h"
 #include "usb_device.h"
 
 #include <string.h>
@@ -63,6 +76,8 @@
 #define CMD_INTENSITY     0xF8U
 #define CMD_FACTORY_RESET 0xF9U
 #define CMD_UF2_MODE      0xFAU
+#define CMD_STICKS        0xFBU
+#define CMD_VERSION       0xFCU
 
 /* Same value and register as BOOT_REQUEST_MAGIC in STKEY_Boot/Core/Inc/boot_config.h */
 #define BOOT_REQUEST_MAGIC 0x32465542UL /* "BUF2" */
@@ -86,6 +101,36 @@ static void reply_status(uint8_t cmd, bool ok)
     uint8_t data[USB_CONFIG_REPORT_SIZE] = {0};
     data[1]                              = cmd;
     data[2]                              = ok ? 0x01U : 0x00U;
+    reply(data);
+}
+
+static void put_u16(uint8_t* p, uint16_t value)
+{
+    p[0] = (uint8_t) (value & 0xFFU);
+    p[1] = (uint8_t) (value >> 8);
+}
+
+/* 0xFB: positions, directions and raw values of both sticks. */
+static void reply_sticks(void)
+{
+    uint8_t data[USB_CONFIG_REPORT_SIZE] = {0};
+    data[1]                              = CMD_STICKS;
+    data[2]                              = Sticks_CenterReady() ? 0x01U : 0x00U;
+    data[3]                              = Keyboard_GetLayout();
+    for (uint32_t i = 0; i < STICK_INPUT_COUNT; i++)
+    {
+        int16_t x;
+        int16_t y;
+        (void) StickInput_GetPosition(i, &x, &y);
+        uint8_t* const p = &data[4U + (5U * i)];
+        put_u16(&p[0], (uint16_t) x);
+        put_u16(&p[2], (uint16_t) y);
+        p[4] = StickInput_GetDirection(i);
+    }
+    for (uint32_t ch = 0; ch < (uint32_t) STICK_CHANNELS; ch++)
+    {
+        put_u16(&data[14U + (2U * ch)], Sticks_GetRaw((StickChannel) ch));
+    }
     reply(data);
 }
 
@@ -257,6 +302,17 @@ void ConfigHid_OnReport(const uint8_t* report, uint16_t len)
             Keyboard_RequestReset();
         }
         break;
+    case CMD_STICKS:
+        reply_sticks();
+        break;
+    case CMD_VERSION:
+    {
+        uint8_t data[USB_CONFIG_REPORT_SIZE] = {0};
+        data[1]                              = CMD_VERSION;
+        put_u16(&data[2], (uint16_t) STKEY_FW_BCD);
+        reply(data);
+        break;
+    }
     default:
         break;
     }

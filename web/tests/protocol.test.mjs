@@ -2,8 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  CMD_STICKS,
   decodeKeys,
   decodeStatus,
+  decodeSticks,
+  decodeVersion,
+  formatVersion,
   encodeConfigWrites,
   encodeIntensityWrite,
   encodeKeysWrite,
@@ -20,7 +24,9 @@ import {
   SEL_NORMAL,
   SEL_STICK,
   SEL_UPPER,
+  STICKS_REPORT,
   UF2_MODE_REPORT,
+  VERSION_REPORT,
 } from "../app/hid/protocol.ts";
 
 const bytes = (report, n) => Array.from(report.slice(0, n));
@@ -95,4 +101,45 @@ test("colour conversion", () => {
   assert.equal(rgbToHex([255, 0, 140]), "#ff008c");
   assert.deepEqual(hexToRgb("#FF008C"), [255, 0, 140]);
   assert.throws(() => hexToRgb("red"));
+});
+
+test("0xFB reads the sticks: int16 x / y, direction, raw values", () => {
+  assert.deepEqual(bytes(STICKS_REPORT, 2), [0xfb, 0x00]);
+  const data = new Uint8Array(REPORT_SIZE);
+  const view = new DataView(data.buffer);
+  data[1] = CMD_STICKS;
+  data[2] = 0x01;
+  data[3] = 1;
+  view.setInt16(4, 1900, true);
+  view.setInt16(6, -12, true);
+  data[8] = 5;
+  view.setInt16(9, -3, true);
+  view.setInt16(11, -2000, true);
+  data[13] = 7;
+  [2048, 2050, 4095, 0].forEach((v, i) => view.setUint16(14 + 2 * i, v, true));
+  assert.deepEqual(decodeSticks(data), {
+    centered: true,
+    layout: 1,
+    sticks: [
+      { x: 1900, y: -12, dir: 5 },
+      { x: -3, y: -2000, dir: 7 },
+    ],
+    raw: [2048, 2050, 4095, 0],
+  });
+  data[1] = 0xf5;
+  assert.equal(decodeSticks(data), null);
+});
+
+test("0xFC reads the firmware version (BCD, as bcdDevice)", () => {
+  assert.deepEqual(bytes(VERSION_REPORT, 2), [0xfc, 0x00]);
+  const data = new Uint8Array(REPORT_SIZE);
+  data[1] = 0xfc;
+  data[2] = 0x91;
+  data[3] = 0x00;
+  assert.equal(decodeVersion(data), 0x0091);
+  assert.equal(formatVersion(0x0091), "0.9.1");
+  assert.equal(formatVersion(0x0100), "1.0.0");
+  assert.equal(formatVersion(0x1023), "10.2.3");
+  data[1] = 0xfb;
+  assert.equal(decodeVersion(data), null);
 });

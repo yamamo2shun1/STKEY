@@ -95,6 +95,26 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .led-row input[type="color"] { width: 48px; height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: none; }
 .led-row input[type="range"] { flex: 1; accent-color: var(--accent); }
 .led-value { min-width: 48px; text-align: right; font: 600 12px/1 var(--mono); }
+.input-test { margin-top: 16px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 24px; align-items: start; }
+@media (max-width: 960px) { .input-test { grid-template-columns: 1fr; } }
+.input-test textarea { width: 100%; min-height: 160px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); color: var(--text); font: 14px/1.5 var(--mono); resize: vertical; }
+.input-test textarea:focus { outline: none; border-color: var(--accent); }
+.key-test-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.mono { color: var(--muted); font: 500 11px/1.4 var(--mono); }
+.stick-tests { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.stick-test { display: grid; justify-items: center; gap: 8px; }
+.stick-test h3 { margin: 0; justify-self: start; font-size: 13px; color: var(--muted); font-weight: 650; }
+.stick-test svg { max-width: 100%; height: auto; }
+.stick-ring { fill: #1d2024; stroke: #383c42; }
+.stick-sector { fill: rgba(77, 232, 208, .08); stroke: rgba(77, 232, 208, .25); }
+.stick-sector.on { fill: rgba(77, 232, 208, .55); stroke: var(--accent); }
+.stick-release { fill: none; stroke: #50555c; stroke-dasharray: 3 4; }
+.stick-cross { stroke: #50555c; }
+.stick-dot { fill: var(--text); }
+.stick-dot.on { fill: var(--accent); }
+.stick-readout { display: grid; justify-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
+.stick-readout .on { color: var(--accent); font-weight: 650; }
+.card p.fw-version { margin: 0 0 8px; color: var(--text); font: 500 12px/1.4 var(--mono); }
 .actions { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 10px; }
 
 .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, .6); display: grid; place-items: center; z-index: 50; padding: 16px; }

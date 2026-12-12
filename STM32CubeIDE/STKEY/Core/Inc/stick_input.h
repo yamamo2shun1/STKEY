@@ -13,6 +13,7 @@ extern "C"
 {
 #endif
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #define STICK_INPUT_COUNT 2U /* 0 = left (J1), 1 = right (J2) */
@@ -30,6 +31,10 @@ extern "C"
 
     /* Current (debounced) direction of stick 0 / 1. */
     uint8_t StickInput_GetDirection(uint32_t stick);
+
+    /* Latest position of stick 0 / 1 from its rest position, in ADC counts
+     * (right and up > 0). false (x = y = 0) until the rest position is measured. */
+    bool StickInput_GetPosition(uint32_t stick, int16_t* x, int16_t* y);
 
 #ifdef __cplusplus
 }

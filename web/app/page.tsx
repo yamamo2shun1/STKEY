@@ -6,6 +6,7 @@ import {
   cloneConfig,
   COLS,
   configsEqual,
+  formatVersion,
   hasSwitch,
   hexToRgb,
   rgbToHex,
@@ -16,6 +17,7 @@ import {
 } from "./hid/protocol.ts";
 import { KEY_CODES, KEY_GROUPS, keyInfo, keyLabel, MODIFIERS, modifierLabels, KC_NULL } from "./hid/keycodes.ts";
 import { useStkey } from "./hid/use-stkey.ts";
+import { InputTest } from "./input-test.tsx";
 
 type Layer = "normal" | "upper" | "stick";
 type Selection = { kind: "key"; row: number; col: number } | { kind: "stick"; stick: number; dir: number } | null;
@@ -258,6 +260,10 @@ export default function Page() {
     <section className="card" aria-labelledby="fw-title">
       <p className="card-label">Device</p>
       <h2 id="fw-title">Firmware and defaults</h2>
+      <p className="fw-version">
+        Firmware{" "}
+        <strong>{stkey.firmwareVersion !== null ? `v${formatVersion(stkey.firmwareVersion)}` : "v0.9.0 or earlier"}</strong>
+      </p>
       <p>UF2 mode turns STKEY into the STKEYBOOT drive so that a new firmware file can be copied to it.</p>
       <div className="actions">
         <button type="button" className="ghost-button" disabled={busy} onClick={() => setConfirm("uf2")}>
@@ -433,6 +439,8 @@ export default function Page() {
               {renderLed(draft)}
               {renderFirmware()}
             </div>
+
+            {stkey.deviceConfig && <InputTest config={stkey.deviceConfig} active={!busy} readSticks={stkey.readSticks} />}
           </>
         )}
 

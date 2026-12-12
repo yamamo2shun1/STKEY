@@ -11,6 +11,8 @@ STKEY のキーマップ、スティック、エンコーダーの LED をブラ
 - 「Write & save」で、すべての設定を STKEY に送って Flash に保存する（送った設定はすぐ効く）
 - 「Factory reset」で、ファームウェアの初期値に戻して保存する
 - 「Enter UF2 mode」で、STKEY を UF2 モード（ドライブ `STKEYBOOT`）で再起動する（設定用 HID のコマンド 0xFA）
+- 「Firmware and defaults」に、つないでいる STKEY のファームウェアのバージョンを出す（設定用 HID のコマンド 0xFC。答えないファームウェアは「v0.9.0 or earlier」）
+- 「Input test」で、キー入力を入力欄で確かめ、左右のスティックの位置と方向（割り当てたキー）を見る。スティックの位置は設定用 HID のコマンド 0xFB で約 30ms ごとに読む。0xFB に答えない古いファームウェアでは、スティックの欄に更新を促す表示を出す
 
 upper / shift の LED の色はファームウェアで使っていないので、読んだ値をそのまま書き戻す。
 
@@ -49,4 +51,5 @@ npm run build      # out/ に静的ファイルを書き出す
 | `app/hid/transport.ts` | WebHID で 1 つずつ要求を送り、返事を待つ |
 | `app/hid/use-stkey.ts` | 接続・読み込み・書き込みの状態を持つ React フック |
 | `app/page.tsx` | 画面 |
+| `app/input-test.tsx` | 入力テスト（キー入力の欄とスティックの表示） |
 | `tests/` | `protocol.ts` と `keycodes.ts` の単体テスト（`node --test`） |

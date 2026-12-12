@@ -26,11 +26,16 @@ import {
   CMD_FACTORY_RESET,
   CMD_SAVE,
   CMD_UF2_MODE,
+  decodeSticks,
+  decodeVersion,
+  STICKS_REPORT,
+  VERSION_REPORT,
   type DeviceConfig,
   type KeyEntry,
   type LayoutConfig,
   type Rgb,
   type Selector,
+  type SticksReading,
 } from "./protocol.ts";
 
 export const HID_FILTERS: HIDDeviceFilter[] = [
@@ -38,6 +43,7 @@ export const HID_FILTERS: HIDDeviceFilter[] = [
 ];
 
 const READ_TIMEOUT_MS = 1000;
+const VERSION_TIMEOUT_MS = 300; // firmware 0.9.0 and earlier do not answer 0xFC
 const STATUS_TIMEOUT_MS = 3000; // saving may erase the 16KB settings area (~0.2s)
 
 export function isConfigInterface(device: HIDDevice): boolean {
@@ -159,6 +165,25 @@ export class StkeyTransport {
   /** Back to the firmware defaults (saved in Flash). */
   factoryReset(): Promise<boolean> {
     return this.exclusive(() => this.command(FACTORY_RESET_REPORT, CMD_FACTORY_RESET));
+  }
+
+  /** Firmware version as BCD (0xFC), or null when the firmware does not answer (0.9.0 and earlier). */
+  readVersion(): Promise<number | null> {
+    return this.exclusive(async () => {
+      try {
+        return decodeVersion(await this.request(VERSION_REPORT, (d) => decodeVersion(d) !== null, VERSION_TIMEOUT_MS));
+      } catch {
+        return null;
+      }
+    });
+  }
+
+  /** Stick positions for the input test (0xFB; older firmware does not answer). */
+  readSticks(): Promise<SticksReading> {
+    return this.exclusive(async () => {
+      const data = await this.request(STICKS_REPORT, (d) => decodeSticks(d) !== null, READ_TIMEOUT_MS);
+      return decodeSticks(data) as SticksReading;
+    });
   }
 
   /** Restart into the UF2 bootloader; the device disconnects about 0.1s after the reply. */

@@ -1,4 +1,4 @@
-// STKEY configuration HID protocol (Confiseur / C4NDY STK commands + 0xFA).
+// STKEY configuration HID protocol (Confiseur / C4NDY STK commands + 0xFA - 0xFC).
 // Reports are 32 bytes without a report ID. See
 // STM32CubeIDE/STKEY/Core/Src/config_hid.c for the firmware side.
 
@@ -24,6 +24,8 @@ export const CMD_SAVE = 0xf5;
 export const CMD_RESTART = 0xf6;
 export const CMD_FACTORY_RESET = 0xf9;
 export const CMD_UF2_MODE = 0xfa;
+export const CMD_STICKS = 0xfb;
+export const CMD_VERSION = 0xfc;
 
 export const SEL_NORMAL = 0x01;
 export const SEL_UPPER = 0x02;
@@ -106,6 +108,8 @@ export const SAVE_REPORT = report([CMD_SAVE]);
 export const RESTART_REPORT = report([CMD_RESTART]);
 export const FACTORY_RESET_REPORT = report([CMD_FACTORY_RESET]);
 export const UF2_MODE_REPORT = report([CMD_UF2_MODE, 0x55, 0x46, 0x32]); // 'U' 'F' '2'
+export const STICKS_REPORT = report([CMD_STICKS]);
+export const VERSION_REPORT = report([CMD_VERSION]);
 
 export function decodeKeys(data: Uint8Array, count: number): KeyEntry[] {
   return Array.from({ length: count }, (_, i) => ({ code: data[2 * i], mods: data[2 * i + 1] }));
@@ -119,6 +123,54 @@ export function decodeRgb(data: Uint8Array): Rgb {
 export function decodeStatus(data: Uint8Array, cmd: number): boolean | null {
   if (data[1] !== cmd) return null;
   return data[2] === 0x01;
+}
+
+/** Reply to 0xFC: the firmware version as BCD (USB bcdDevice, 0x0091 = 0.9.1). null if the reply is for another command. */
+export function decodeVersion(data: Uint8Array): number | null {
+  if (data.length < 4 || data[1] !== CMD_VERSION) return null;
+  return data[2] | (data[3] << 8);
+}
+
+/** BCD 0xJJMN -> "JJ.M.N" (0x0091 -> "0.9.1", 0x0100 -> "1.0.0"). */
+export function formatVersion(bcd: number): string {
+  const digits = (v: number) => (v >> 4) * 10 + (v & 0x0f);
+  return `${digits((bcd >> 8) & 0xff)}.${(bcd >> 4) & 0x0f}.${bcd & 0x0f}`;
+}
+
+/** Stick input as the firmware sees it (stick_input.c): full scale, and the radius to turn a direction on / off. */
+export const STICK_FULL_SCALE = 2048;
+export const STICK_RADIUS_ON = 0.9;
+export const STICK_RADIUS_OFF = 0.85;
+export const STICK_DIR_NONE = 4;
+
+export interface StickPosition {
+  x: number; // ADC counts from the rest position, right > 0
+  y: number; // up > 0
+  dir: number; // 0 - 8 (stick table index), STICK_DIR_NONE = no direction
+}
+
+export interface SticksReading {
+  centered: boolean; // rest position measured (x / y are 0 until then)
+  layout: number; // current layout on the device (0 / 1)
+  sticks: [StickPosition, StickPosition]; // left, right
+  raw: number[]; // J1 X, J1 Y, J2 X, J2 Y (0 - 4095)
+}
+
+/** Reply to 0xFB. null if the reply is for another command. */
+export function decodeSticks(data: Uint8Array): SticksReading | null {
+  if (data.length < 22 || data[1] !== CMD_STICKS) return null;
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  const stick = (at: number): StickPosition => ({
+    x: view.getInt16(at, true),
+    y: view.getInt16(at + 2, true),
+    dir: data[at + 4],
+  });
+  return {
+    centered: (data[2] & 0x01) !== 0,
+    layout: data[3],
+    sticks: [stick(4), stick(9)],
+    raw: [0, 1, 2, 3].map((i) => view.getUint16(14 + 2 * i, true)),
+  };
 }
 
 /** Every write report needed to send a whole configuration (both layouts). */
