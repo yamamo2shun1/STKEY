@@ -2,6 +2,8 @@
 
 STKEY のキーマップ、スティック、エンコーダーの LED をブラウザから変える設定ツール。WebHID で STKEY の設定用 HID（Confiseur と同じ通信仕様）につなぐ。Next.js の静的書き出し（`out/`）で作る。
 
+公開先: https://yamamo2shun1.github.io/STKEY/
+
 ## できること
 
 - 2 つのレイアウトそれぞれの normal 層・upper 層（4 行 × 10 列）と、左右のスティック（8 方向）のキーと修飾キーを変える
@@ -30,6 +32,13 @@ npm run build      # out/ に静的ファイルを書き出す
 ```
 
 サブパス（GitHub Pages の `/STKEY` など）で公開するときは、ビルド時に `NEXT_BASE_PATH=/STKEY` を指定する。
+
+## 公開（GitHub Pages）
+
+`main` に `web/` か `.github/workflows/pages.yml` の変更が push されると、GitHub Actions（`../.github/workflows/pages.yml`）が単体テスト・lint・ビルドをして GitHub Pages に置く。Actions のページから手動でも動かせる（workflow_dispatch）。
+
+- サブパスは `actions/configure-pages` が返す値（`/STKEY`）を `NEXT_BASE_PATH` に渡す。
+- リポジトリの Settings → Pages の Source を「GitHub Actions」にしておく必要がある。
 
 ## ファイル
 
