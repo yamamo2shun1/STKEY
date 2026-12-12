@@ -1,0 +1,168 @@
+// One request at a time over the STKEY configuration HID interface.
+
+import {
+  COLS,
+  CONFIG_USAGE_PAGE,
+  decodeKeys,
+  decodeRgb,
+  decodeStatus,
+  encodeConfigWrites,
+  encodeRead,
+  FACTORY_RESET_REPORT,
+  LAYOUTS,
+  LED_COLORS,
+  ROWS,
+  SAVE_REPORT,
+  SEL_INTENSITY,
+  SEL_LED,
+  SEL_NORMAL,
+  SEL_STICK,
+  SEL_UPPER,
+  STICK_DIRS,
+  STICKS,
+  STKEY_PRODUCT_ID,
+  STKEY_VENDOR_ID,
+  UF2_MODE_REPORT,
+  CMD_FACTORY_RESET,
+  CMD_SAVE,
+  CMD_UF2_MODE,
+  type DeviceConfig,
+  type KeyEntry,
+  type LayoutConfig,
+  type Rgb,
+  type Selector,
+} from "./protocol.ts";
+
+export const HID_FILTERS: HIDDeviceFilter[] = [
+  { vendorId: STKEY_VENDOR_ID, productId: STKEY_PRODUCT_ID, usagePage: CONFIG_USAGE_PAGE },
+];
+
+const READ_TIMEOUT_MS = 1000;
+const STATUS_TIMEOUT_MS = 3000; // saving may erase the 16KB settings area (~0.2s)
+
+export function isConfigInterface(device: HIDDevice): boolean {
+  return (
+    device.vendorId === STKEY_VENDOR_ID &&
+    device.productId === STKEY_PRODUCT_ID &&
+    device.collections.some((c) => c.usagePage === CONFIG_USAGE_PAGE)
+  );
+}
+
+interface Pending {
+  accept: (data: Uint8Array) => boolean;
+  resolve: (data: Uint8Array) => void;
+  reject: (error: Error) => void;
+  timer: ReturnType<typeof setTimeout>;
+}
+
+export class StkeyTransport {
+  readonly device: HIDDevice;
+  private pending: Pending | null = null;
+  private queue: Promise<unknown> = Promise.resolve();
+
+  constructor(device: HIDDevice) {
+    this.device = device;
+    this.onInputReport = this.onInputReport.bind(this);
+  }
+
+  async open(): Promise<void> {
+    if (!this.device.opened) await this.device.open();
+    this.device.addEventListener("inputreport", this.onInputReport);
+  }
+
+  async close(): Promise<void> {
+    this.device.removeEventListener("inputreport", this.onInputReport);
+    this.fail(new Error("Disconnected"));
+    if (this.device.opened) await this.device.close();
+  }
+
+  private onInputReport(event: HIDInputReportEvent): void {
+    const data = new Uint8Array(event.data.buffer, event.data.byteOffset, event.data.byteLength);
+    const pending = this.pending;
+    if (!pending || !pending.accept(data)) return;
+    clearTimeout(pending.timer);
+    this.pending = null;
+    pending.resolve(data.slice());
+  }
+
+  private fail(error: Error): void {
+    if (!this.pending) return;
+    clearTimeout(this.pending.timer);
+    this.pending.reject(error);
+    this.pending = null;
+  }
+
+  /** Run operations one after another (a whole read or write is one operation). */
+  exclusive<T>(operation: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(operation, operation);
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  private send(report: Uint8Array): Promise<void> {
+    return this.device.sendReport(0, report as Uint8Array<ArrayBuffer>);
+  }
+
+  private request(report: Uint8Array, accept: (data: Uint8Array) => boolean, timeoutMs: number): Promise<Uint8Array> {
+    return new Promise<Uint8Array>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending = null;
+        reject(new Error("STKEY did not answer"));
+      }, timeoutMs);
+      this.pending = { accept, resolve, reject, timer };
+      this.send(report).catch((error: unknown) => this.fail(error instanceof Error ? error : new Error(String(error))));
+    });
+  }
+
+  private read(sel: Selector, layout: number, row: number): Promise<Uint8Array> {
+    return this.request(encodeRead(sel, layout, row), () => true, READ_TIMEOUT_MS);
+  }
+
+  private async command(report: Uint8Array, cmd: number): Promise<boolean> {
+    const data = await this.request(report, (d) => decodeStatus(d, cmd) !== null, STATUS_TIMEOUT_MS);
+    return decodeStatus(data, cmd) === true;
+  }
+
+  private async readKeys(sel: Selector, layout: number, rows: number, cols: number): Promise<KeyEntry[][]> {
+    const result: KeyEntry[][] = [];
+    for (let r = 0; r < rows; r++) result.push(decodeKeys(await this.read(sel, layout, r), cols));
+    return result;
+  }
+
+  private async readLayout(layout: number): Promise<LayoutConfig> {
+    const normal = await this.readKeys(SEL_NORMAL, layout, ROWS, COLS);
+    const upper = await this.readKeys(SEL_UPPER, layout, ROWS, COLS);
+    const stick = await this.readKeys(SEL_STICK, layout, STICKS, STICK_DIRS);
+    const led: Rgb[] = [];
+    for (let i = 0; i < LED_COLORS; i++) led.push(decodeRgb(await this.read(SEL_LED, layout, i)));
+    const intensity = (await this.read(SEL_INTENSITY, layout, 0))[0];
+    return { normal, upper, stick, led, intensity };
+  }
+
+  /** Read both layouts. */
+  readConfig(): Promise<DeviceConfig> {
+    return this.exclusive(async () => {
+      const layouts: LayoutConfig[] = [];
+      for (let l = 0; l < LAYOUTS; l++) layouts.push(await this.readLayout(l));
+      return [layouts[0], layouts[1]] as DeviceConfig;
+    });
+  }
+
+  /** Send the whole configuration (takes effect at once) and save it in Flash. */
+  writeAndSave(config: DeviceConfig): Promise<boolean> {
+    return this.exclusive(async () => {
+      for (const report of encodeConfigWrites(config)) await this.send(report);
+      return this.command(SAVE_REPORT, CMD_SAVE);
+    });
+  }
+
+  /** Back to the firmware defaults (saved in Flash). */
+  factoryReset(): Promise<boolean> {
+    return this.exclusive(() => this.command(FACTORY_RESET_REPORT, CMD_FACTORY_RESET));
+  }
+
+  /** Restart into the UF2 bootloader; the device disconnects about 0.1s after the reply. */
+  enterUf2Mode(): Promise<boolean> {
+    return this.exclusive(() => this.command(UF2_MODE_REPORT, CMD_UF2_MODE));
+  }
+}
