@@ -1,0 +1,157 @@
+// STKEY configuration HID protocol (Confiseur / C4NDY STK commands + 0xFA).
+// Reports are 32 bytes without a report ID. See
+// STM32CubeIDE/STKEY/Core/Src/config_hid.c for the firmware side.
+
+export const STKEY_VENDOR_ID = 0x31bf;
+export const STKEY_PRODUCT_ID = 0x0005;
+export const CONFIG_USAGE_PAGE = 0xff00;
+export const REPORT_SIZE = 32;
+
+export const ROWS = 4;
+export const COLS = 10;
+export const STICKS = 2;
+export const STICK_DIRS = 9;
+export const LAYOUTS = 2;
+export const LED_COLORS = 3; // normal, upper, shift
+
+/** Row 4 (index 3), columns 5 and 6 (index 4 and 5) have no switch. */
+export function hasSwitch(row: number, col: number): boolean {
+  return !(row === 3 && (col === 4 || col === 5));
+}
+
+export const CMD_ROW_FIRST = 0xf0;
+export const CMD_SAVE = 0xf5;
+export const CMD_RESTART = 0xf6;
+export const CMD_FACTORY_RESET = 0xf9;
+export const CMD_UF2_MODE = 0xfa;
+
+export const SEL_NORMAL = 0x01;
+export const SEL_UPPER = 0x02;
+export const SEL_STICK = 0x03;
+export const SEL_LED = 0x04;
+export const SEL_INTENSITY = 0x05;
+const SEL_LAYOUT2 = 0x08;
+const SEL_READ = 0x10;
+
+export type Selector =
+  | typeof SEL_NORMAL
+  | typeof SEL_UPPER
+  | typeof SEL_STICK
+  | typeof SEL_LED
+  | typeof SEL_INTENSITY;
+
+export interface KeyEntry {
+  code: number;
+  mods: number;
+}
+
+export type Rgb = [number, number, number];
+
+export interface LayoutConfig {
+  normal: KeyEntry[][]; // [ROWS][COLS]
+  upper: KeyEntry[][]; // [ROWS][COLS]
+  stick: KeyEntry[][]; // [STICKS][STICK_DIRS]
+  led: Rgb[]; // [LED_COLORS]
+  intensity: number; // 0 - 255
+}
+
+export type DeviceConfig = [LayoutConfig, LayoutConfig];
+
+function selector(sel: Selector, layout: number, read: boolean): number {
+  return sel + (layout === 1 ? SEL_LAYOUT2 : 0) + (read ? SEL_READ : 0);
+}
+
+function report(bytes: number[]): Uint8Array {
+  const data = new Uint8Array(REPORT_SIZE);
+  data.set(bytes.slice(0, REPORT_SIZE));
+  return data;
+}
+
+/** How many rows a selector has (normal / upper 4, stick 2, LED 3, intensity 1). */
+export function rowCount(sel: Selector): number {
+  switch (sel) {
+    case SEL_NORMAL:
+    case SEL_UPPER:
+      return ROWS;
+    case SEL_STICK:
+      return STICKS;
+    case SEL_LED:
+      return LED_COLORS;
+    case SEL_INTENSITY:
+      return 1;
+  }
+}
+
+export function encodeRead(sel: Selector, layout: number, row: number): Uint8Array {
+  return report([CMD_ROW_FIRST + row, selector(sel, layout, true)]);
+}
+
+function encodeWrite(sel: Selector, layout: number, row: number, payload: number[]): Uint8Array {
+  return report([CMD_ROW_FIRST + row, selector(sel, layout, false), ...payload]);
+}
+
+export function encodeKeysWrite(sel: Selector, layout: number, row: number, keys: KeyEntry[]): Uint8Array {
+  return encodeWrite(sel, layout, row, keys.flatMap((k) => [k.code & 0xff, k.mods & 0xff]));
+}
+
+export function encodeLedWrite(layout: number, index: number, rgb: Rgb): Uint8Array {
+  return encodeWrite(SEL_LED, layout, index, rgb.map((v) => clampByte(v)));
+}
+
+export function encodeIntensityWrite(layout: number, intensity: number): Uint8Array {
+  return encodeWrite(SEL_INTENSITY, layout, 0, [clampByte(intensity)]);
+}
+
+export const SAVE_REPORT = report([CMD_SAVE]);
+export const RESTART_REPORT = report([CMD_RESTART]);
+export const FACTORY_RESET_REPORT = report([CMD_FACTORY_RESET]);
+export const UF2_MODE_REPORT = report([CMD_UF2_MODE, 0x55, 0x46, 0x32]); // 'U' 'F' '2'
+
+export function decodeKeys(data: Uint8Array, count: number): KeyEntry[] {
+  return Array.from({ length: count }, (_, i) => ({ code: data[2 * i], mods: data[2 * i + 1] }));
+}
+
+export function decodeRgb(data: Uint8Array): Rgb {
+  return [data[0], data[1], data[2]];
+}
+
+/** Status replies ([1] = command, [2] = 0x01 ok / 0x00 failed). null if the reply is for another command. */
+export function decodeStatus(data: Uint8Array, cmd: number): boolean | null {
+  if (data[1] !== cmd) return null;
+  return data[2] === 0x01;
+}
+
+/** Every write report needed to send a whole configuration (both layouts). */
+export function encodeConfigWrites(config: DeviceConfig): Uint8Array[] {
+  const reports: Uint8Array[] = [];
+  config.forEach((layout, l) => {
+    layout.normal.forEach((row, r) => reports.push(encodeKeysWrite(SEL_NORMAL, l, r, row)));
+    layout.upper.forEach((row, r) => reports.push(encodeKeysWrite(SEL_UPPER, l, r, row)));
+    layout.stick.forEach((row, r) => reports.push(encodeKeysWrite(SEL_STICK, l, r, row)));
+    layout.led.forEach((rgb, i) => reports.push(encodeLedWrite(l, i, rgb)));
+    reports.push(encodeIntensityWrite(l, layout.intensity));
+  });
+  return reports;
+}
+
+export function clampByte(value: number): number {
+  return Math.min(255, Math.max(0, Math.round(value)));
+}
+
+export function rgbToHex(rgb: Rgb): string {
+  return "#" + rgb.map((v) => clampByte(v).toString(16).padStart(2, "0")).join("");
+}
+
+export function hexToRgb(hex: string): Rgb {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex.trim());
+  if (!m) throw new Error(`invalid colour ${hex}`);
+  return [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)];
+}
+
+export function cloneConfig(config: DeviceConfig): DeviceConfig {
+  return structuredClone(config);
+}
+
+export function configsEqual(a: DeviceConfig, b: DeviceConfig): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}

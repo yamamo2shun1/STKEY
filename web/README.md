@@ -1,0 +1,43 @@
+# STKEY Configurator
+
+STKEY のキーマップ、スティック、エンコーダーの LED をブラウザから変える設定ツール。WebHID で STKEY の設定用 HID（Confiseur と同じ通信仕様）につなぐ。Next.js の静的書き出し（`out/`）で作る。
+
+## できること
+
+- 2 つのレイアウトそれぞれの normal 層・upper 層（4 行 × 10 列）と、左右のスティック（8 方向）のキーと修飾キーを変える
+- エンコーダーの LED の色（normal の色）と明るさを変える
+- 「Write & save」で、すべての設定を STKEY に送って Flash に保存する（送った設定はすぐ効く）
+- 「Factory reset」で、ファームウェアの初期値に戻して保存する
+- 「Enter UF2 mode」で、STKEY を UF2 モード（ドライブ `STKEYBOOT`）で再起動する（設定用 HID のコマンド 0xFA）
+
+upper / shift の LED の色はファームウェアで使っていないので、読んだ値をそのまま書き戻す。
+
+## 使い方
+
+1. Chrome か Edge（デスクトップ）でページを開く。WebHID は https か localhost でだけ使える。
+2. 「Connect」を押して STKEY を選ぶ。一度許可すると、次からはつないだときに自動でつながる。
+3. キーを選んで右の欄で変え、「Write & save」を押す。
+
+## 開発
+
+Node.js 22.13 以上。
+
+```
+npm install
+npm run dev        # http://localhost:3000
+npm test           # 単体テスト、lint、ビルド
+npm run build      # out/ に静的ファイルを書き出す
+```
+
+サブパス（GitHub Pages の `/STKEY` など）で公開するときは、ビルド時に `NEXT_BASE_PATH=/STKEY` を指定する。
+
+## ファイル
+
+| ファイル | 内容 |
+|---|---|
+| `app/hid/protocol.ts` | 設定用 HID のレポートの組み立てと読み取り（`../STM32CubeIDE/STKEY/Core/Src/config_hid.c` と同じ仕様） |
+| `app/hid/keycodes.ts` | キーコードの一覧（名前は Confiseur の TOML と同じ、値はファームウェアの `keymap.h` と同じ） |
+| `app/hid/transport.ts` | WebHID で 1 つずつ要求を送り、返事を待つ |
+| `app/hid/use-stkey.ts` | 接続・読み込み・書き込みの状態を持つ React フック |
+| `app/page.tsx` | 画面 |
+| `tests/` | `protocol.ts` と `keycodes.ts` の単体テスト（`node --test`） |
