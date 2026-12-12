@@ -8,7 +8,7 @@
 - ジョイスティックをメイン基板から分離し、親指の自然な向きに合わせて、手前＋中央方向へ傾けて設置する
 - 中央にロータリーエンコーダーを 2×2 ブロックで4個搭載
 - USB HID + MIDI の複合デバイス（オーディオ機能は搭載しない）
-- MCU は STM32G474（STM32G474CET6）、ファームウェアは TinyUSB ベース。キーマップの書き換えは [Confiseur](https://github.com/yamamo2shun1/Confiseur)（v0.15.0 以降）かブラウザの設定ツールで行う
+- MCU は STM32G474（STM32G474CET6）、ファームウェアは TinyUSB ベース。キーマップの書き換えは [Confiseur](https://github.com/yamamo2shun1/Confiseur)（v0.15.0 以降）か [STKEY Configurator](https://stkey.jumbleq.io/)（ブラウザ）で行う
 - ファームウェアの更新は UF2（ドライブ `STKEYBOOT` に `.uf2` をコピー）
 
 ## ドキュメント

@@ -34,7 +34,7 @@
 - 流用資産: TinyUSB の HID 実装、Confiseur によるリマップ。
 - 更新は STK の DFU ではなく **UF2 ブートローダー**（USB メモリ `STKEYBOOT` に `.uf2` をコピー）にした。
 - USB は HID キーボード ＋ 設定用 HID ＋ MIDI の複合デバイス（TinyUSB 0.21.0）。
-- 設定は Confiseur（v0.15.0 で STKEY に対応）と、ブラウザの設定ツール（WebHID、<https://stkey.jumbleq.io/>）で変えられる。
+- 設定は Confiseur（v0.15.0 で STKEY に対応）と、[STKEY Configurator](https://stkey.jumbleq.io/)（ブラウザ、WebHID）で変えられる。
 - マウス機能は持たない（STK のマウスのキーは何もしない）。
 
 ## MIDI
