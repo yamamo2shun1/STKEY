@@ -4,6 +4,8 @@ English | [日本語](README.ja.md)
 
 A new keyboard project with joysticks, based on [C4NDY STK](https://github.com/yamamo2shun1/C4NDY).
 
+![STKEY](docs/images/stkey.jpg)
+
 ## Concept
 
 - Ortholinear layout with 10 columns × 4 rows, the same as STK

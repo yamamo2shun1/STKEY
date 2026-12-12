@@ -4,6 +4,8 @@
 
 [C4NDY STK](https://github.com/yamamo2shun1/C4NDY) をベースにした、ジョイスティック付きキーボードの新プロジェクト。
 
+![STKEY](docs/images/stkey.jpg)
+
 ## コンセプト
 
 - キー配列は STK と同じ横10列 × 縦4行のオーソリニア
