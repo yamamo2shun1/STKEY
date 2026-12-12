@@ -25,3 +25,11 @@
 ## ベースプロジェクト
 
 - [C4NDY](https://github.com/yamamo2shun1/C4NDY) — STK / KeyVLM（STM32G491 + TinyUSB、USB Audio + HID）
+
+## ライセンス
+
+下に挙げるもの以外は [MIT License](LICENSE.md)。
+
+- [`KiCad`](KiCad/) の回路図と基板のデータは [CERN Open Hardware Licence Version 2 – Permissive](KiCad/LICENSE)（`CERN-OHL-P-2.0`）。
+- [`Plasticity`](Plasticity/) の筐体の設計データは [CERN Open Hardware Licence Version 2 – Permissive](Plasticity/LICENSE)（`CERN-OHL-P-2.0`）。
+- ファームウェアに含む外部のコード（TinyUSB、STM32G4 の HAL / CMSIS、SEGGER RTT）は、それぞれのライセンスに従う。
