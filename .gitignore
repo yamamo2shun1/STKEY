@@ -4,6 +4,10 @@
 
 *.zip
 
+# STEP 3D models (KiCad, Plasticity)
+*.step
+*.stp
+
 KiCad/STKEY/jlcpcb/
 
 KiCad/STKEY-Stick/jlcpcb/
