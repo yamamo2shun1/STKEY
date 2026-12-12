@@ -40,6 +40,10 @@ extern "C"
 
     extern volatile SticksStatus g_sticks;
 
+/* The rest position is measured over the last 64ms before this time after
+ * Sticks_Init() (the RGB LEDs fade in and out meanwhile, encoder_midi.c). */
+#define STICKS_CENTER_READY_MS 1000U
+
     /* Call after SystemClock_Config(): the ADC12 kernel clock is SYSCLK. */
     bool Sticks_Init(void);
 

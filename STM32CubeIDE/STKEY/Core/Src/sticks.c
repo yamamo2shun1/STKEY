@@ -21,9 +21,10 @@
  *   adc_buffer is a normal .bss variable in SRAM1. DMA cannot reach CCM
  *   SRAM (the top 32K of the RAM region in the linker script), which is
  *   checked at start-up.
- * - The rest position (center) is the average of 64 samples taken 100ms
- *   after start-up, so the sticks must not be touched while the board is
- *   being powered.
+ * - The rest position (center) is the average of the 64 samples that end
+ *   STICKS_CENTER_READY_MS (1s) after start-up, so the sticks must not be
+ *   touched while the board is being powered (the RGB LEDs fade in and out
+ *   during that time).
  *
  * Ported from STKEY_Bringup/Core/Src/sticks.c (verified on the board)
  * without the bring-up min / max tracking and logging.
@@ -37,8 +38,8 @@
 
 #define STICKS_MAGIC          0x53544B53UL /* "STKS" */
 
-#define CENTER_SETTLE_MS      100U /* ignore samples right after start */
-#define CENTER_SAMPLES        64U  /* 1 sample per ms */
+#define CENTER_SAMPLES        64U /* 1 sample per ms */
+#define CENTER_SETTLE_MS      (STICKS_CENTER_READY_MS - CENTER_SAMPLES) /* ignore samples before */
 
 /* End of SRAM1 + SRAM2 in the 0x2000_0000 region; CCM SRAM is aliased above it. */
 #define DMA_REACHABLE_RAM_END (SRAM2_BASE + SRAM2_SIZE)

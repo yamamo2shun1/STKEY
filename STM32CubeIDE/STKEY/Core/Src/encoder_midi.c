@@ -17,6 +17,9 @@
  * - LED colour: "normal" LED colour of the current layout scaled by the
  *   LED intensity of that layout (settings.c, Confiseur led / intensity).
  * - All LEDs are off while the USB bus is suspended (suspend current).
+ * - Start-up: all 8 LEDs fade in and out in the same colour (STARTUP_MS)
+ *   while the sticks measure their rest position (sticks.c). The normal
+ *   display starts when both have finished.
  ******************************************************************************
  */
 
@@ -28,6 +31,7 @@
 #include "main.h"
 #include "rgb_led.h"
 #include "settings.h"
+#include "sticks.h"
 #include "usb_device.h"
 
 #define SIDES          2U
@@ -37,10 +41,14 @@
 #define CC_LEFT_BASE   16U /* ENC1..4 left  = CC16..19 */
 #define CC_RIGHT_BASE  20U /* ENC1..4 right = CC20..23 */
 #define CC_MAX         127
+#define STARTUP_MS     STICKS_CENTER_READY_MS /* fade in for half, fade out for half */
 
 static uint8_t side[ENCODER_COUNT];               /* SIDE_LEFT / 1 = right */
 static uint8_t cc_value[ENCODER_COUNT][SIDES];    /* last value per side */
 static uint8_t prev_sw;
+static bool startup_done;
+static uint32_t startup_start_ms;
+static bool startup_started;
 
 static uint8_t cc_number(uint32_t enc, uint32_t s)
 {
@@ -63,20 +71,63 @@ static void update_status(void)
     g_stkey.cc_value[1] = right;
 }
 
+/* Normal LED colour of the current layout scaled by its intensity and by
+ * level (0..255). Black while the USB bus is suspended. */
+static void led_color(uint32_t level, uint8_t rgb[3])
+{
+    rgb[0] = rgb[1] = rgb[2] = 0U;
+    if (USB_Suspended())
+    {
+        return;
+    }
+
+    uint8_t const layout    = Keyboard_GetLayout();
+    uint32_t const strength = Settings_GetIntensity(layout) * level;
+    Settings_GetLedColor(layout, SETTINGS_LED_NORMAL, rgb);
+    for (uint32_t i = 0; i < 3U; i++)
+    {
+        rgb[i] = (uint8_t) (((uint32_t) rgb[i] * strength + (255U * 255U / 2U)) / (255U * 255U));
+    }
+}
+
+/* Start-up fade. Returns true while it is running (all LEDs set here). */
+static bool startup_leds(uint32_t now)
+{
+    if (startup_done)
+    {
+        return false;
+    }
+    if (!startup_started)
+    {
+        startup_started  = true;
+        startup_start_ms = now;
+    }
+
+    uint32_t const elapsed = now - startup_start_ms;
+    bool const sticks_done = Sticks_CenterReady() || ((g_stkey.init_ok & STKEY_INIT_STICKS) == 0U);
+    if ((elapsed >= STARTUP_MS) && sticks_done)
+    {
+        startup_done = true;
+        return false;
+    }
+
+    /* Triangle 0 -> 255 -> 0, squared so that the fade looks even. Stays off
+     * if the sticks need longer than STARTUP_MS. */
+    uint32_t const half  = STARTUP_MS / 2U;
+    uint32_t const phase = (elapsed < half) ? elapsed : ((elapsed < STARTUP_MS) ? (STARTUP_MS - elapsed) : 0U);
+    uint32_t const ramp  = (phase * 255U) / half;
+    uint32_t const level = (ramp * ramp + 127U) / 255U;
+
+    uint8_t rgb[3];
+    led_color(level, rgb);
+    RgbLed_SetAll(rgb[0], rgb[1], rgb[2]);
+    return true;
+}
+
 static void update_leds(void)
 {
-    uint8_t rgb[3] = {0U, 0U, 0U};
-
-    if (!USB_Suspended())
-    {
-        uint8_t const layout    = Keyboard_GetLayout();
-        uint32_t const strength = Settings_GetIntensity(layout);
-        Settings_GetLedColor(layout, SETTINGS_LED_NORMAL, rgb);
-        for (uint32_t i = 0; i < 3U; i++)
-        {
-            rgb[i] = (uint8_t) (((uint32_t) rgb[i] * strength + 127U) / 255U);
-        }
-    }
+    uint8_t rgb[3];
+    led_color(255U, rgb);
 
     for (uint32_t n = 0; n < ENCODER_COUNT; n++)
     {
@@ -147,5 +198,8 @@ void EncoderMidi_Task(void)
     }
 
     update_status();
-    update_leds();
+    if (!startup_leds(now))
+    {
+        update_leds();
+    }
 }
