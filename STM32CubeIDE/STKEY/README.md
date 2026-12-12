@@ -28,7 +28,7 @@ UF2 ブートローダー（`../STKEY_Boot`）から起動する。単体では�
 | 項目 | 内容 |
 |---|---|
 | VID / PID | 0x31BF / 0x0005 |
-| bcdDevice | 0x0100（`STKEY_FW_BCD`、ファームウェア 1.00） |
+| bcdDevice | 0x0090（`STKEY_FW_BCD`、ファームウェア 0.9.0） |
 | 文字列 | "Yamamoto Works Ltd." / "STKEY"、シリアルは MCU の UID |
 
 | インターフェース | 内容 | エンドポイント |
