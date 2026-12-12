@@ -1,6 +1,7 @@
 # STKEY KiCad 作業メモ
 
 開始: 2026-11-25（ブランチ `muse/kicad-schematic-v1`）
+状況: 回路図と基板は完成し、JLCPCB で製造した（2026-12-11 に実機で立ち上げ確認済み）。このメモは回路図作成時の記録。
 設計の正: `docs/circuit-design-v1.md`（main マージ済み）
 
 ## プロジェクト構成（雛形を作成済み）
@@ -60,7 +61,7 @@ C4NDY の KVL_STK プロジェクトをコピーして改名したもの。
 ## GUI 側でお願いする確認・掃除（KiCad）
 
 - **ERC 実行結果の共有**（テキスト編集のため必須のチェックポイント）
-- フットプリント未設定: ENC1–4（PEC11R 用を新規作成）。J1/J2 は **JST SH SM04B-SRSS-TB に決定**（2026-11-25、側面エントリー、PH は厚み 8.0mm のため不採用）し、標準フットプリント `Connector_JST:JST_SH_SM04B-SRSS-TB_1x04_P1.00mm_Horizontal` を設定済み
+- ~~フットプリント未設定: ENC1–4（PEC11R 用を新規作成）~~ — 設定済み（`My_Parts:XDCR_PEC11R-4220F-S0024`）。J1/J2 は **JST SH SM04B-SRSS-TB に決定**（2026-11-25、側面エントリー、PH は厚み 8.0mm のため不採用）し、標準フットプリント `Connector_JST:JST_SH_SM04B-SRSS-TB_1x04_P1.00mm_Horizontal` を設定済み
 
 ## 制約
 

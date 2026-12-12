@@ -37,7 +37,7 @@ UF2 ブートローダー（`../STKEY_Boot`）から起動する。単体では�
 | 1 | 設定用 HID（ベンダー定義 0xFF00、レポート ID なし、IN / OUT とも 32 バイト） | OUT 0x02 / IN 0x82、10ms |
 | 2、3 | MIDI（Audio Control + MIDI Streaming、ケーブル 1 本） | OUT 0x03 / IN 0x83、64 バイト |
 
-- 設定用 HID は C4NDY STK と同じ形で、Confiseur の通信仕様を載せている（下の「設定」）。ブラウザの WebHID からも開ける。
+- 設定用 HID は C4NDY STK と同じ形で、Confiseur の通信仕様を載せている（下の「設定」）。ブラウザの設定ツール（`../../web`、https://stkey.jumbleq.io/）も WebHID でこれを使う。
 - MIDI はエンコーダー用（下の「エンコーダーと MIDI」）。ホストからのメッセージは読み捨てる。
 - キーボードの LED（Caps Lock など）の出力レポートは `g_stkey.host_leds` に記録する。
 
@@ -47,8 +47,8 @@ UF2 ブートローダー（`../STKEY_Boot`）から起動する。単体では�
 |---|---|
 | キー（38 個） | キーマップに従って送る（下の「キーマップ」） |
 | スティック | 9 方向に分け、キーマップのスティックの表のキーとして送る（下の「スティック」） |
-| エンコーダー | 回転の検出だけ（`g_enc.position`）。押し込みはキースキャンで読む（`g_keyscan.enc_sw`） |
-| RGB LED | すべて消灯 |
+| エンコーダー | 回すと MIDI の Control Change を送り、押すと左右の CC を切り替える（下の「エンコーダーと MIDI」）。押し込みはキースキャンで読む（`g_keyscan.enc_sw`） |
+| RGB LED | 各エンコーダーの下の、選んでいる側の LED を点ける。USB のサスペンド中は消灯 |
 | USER_LED（D43、PB12） | Caps Lock（ホストが Caps Lock をオンにしている間点灯。USB がつながっていないときとサスペンド中は消灯）、5Hz の点滅 = HSE / クロックの異常、点灯 = Error_Handler |
 
 ## 起動
