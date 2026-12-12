@@ -1,35 +1,39 @@
 # STKEY
 
-[C4NDY STK](https://github.com/yamamo2shun1/C4NDY) をベースにした、ジョイスティック付きキーボードの新プロジェクト。
+English | [日本語](README.ja.md)
 
-## コンセプト
+A new keyboard project with joysticks, based on [C4NDY STK](https://github.com/yamamo2shun1/C4NDY).
 
-- キー配列は STK と同じ横10列 × 縦4行のオーソリニア
-- ジョイスティックをメイン基板から分離し、親指の自然な向きに合わせて、手前＋中央方向へ傾けて設置する
-- 中央にロータリーエンコーダーを 2×2 ブロックで4個搭載
-- USB HID + MIDI の複合デバイス
-- MCU は STM32G474（STM32G474CET6）、ファームウェアは TinyUSB ベース。キーマップの書き換えは [STKEY Configurator](https://stkey.jumbleq.io/)（ブラウザ）か [Confiseur](https://github.com/yamamo2shun1/Confiseur)（v0.15.0 以降）で行う
-- ファームウェアの更新は UF2（ドライブ `STKEYBOOT` に `.uf2` をコピー）
+## Concept
 
-## ドキュメント
+- Ortholinear layout with 10 columns × 4 rows, the same as STK
+- The joysticks sit on boards separate from the main board, tilted toward the front and the center to match the natural direction of the thumbs
+- Four rotary encoders in a 2×2 block in the center
+- USB HID + MIDI composite device
+- The MCU is an STM32G474 (STM32G474CET6) and the firmware is based on TinyUSB. Keymaps are changed with [STKEY Configurator](https://stkey.jumbleq.io/) (in the browser) or [Confiseur](https://github.com/yamamo2shun1/Confiseur) (v0.15.0 or later)
+- Firmware is updated over UF2 (copy a `.uf2` file to the `STKEYBOOT` drive)
 
-- [仕様整理 v0.1](docs/spec-v0.1.md) — 決定事項と未決定事項の集約
-- [回路設計書 v1](docs/circuit-design-v1.md) — メイン基板の構成、ピン割り当て、配線の記録
-- [回路設計スタートメモ](docs/circuit-design-start.md) — 現行STKのピン割り当てと新仕様での設計開始点（2026-11-25 時点の記録）
-- [KiCad 作業メモ](KiCad/STKEY/WORK_NOTES.md) — 回路図の作成記録
-- [本番ファームウェア](STM32CubeIDE/STKEY/README.md) — キーマップ、スティック、エンコーダーの MIDI、設定用 HID のコマンド
-- [UF2 ブートローダー](STM32CubeIDE/STKEY_Boot/README.md) — UF2 モードへの入り方と Flash の割り当て
-- [立ち上げ確認ファームウェア](STM32CubeIDE/STKEY_Bringup/README.md) — 基板の動作確認用
-- [STKEY Configurator](web/README.md) — ブラウザ（WebHID）でキーマップと LED を変える設定ツール
+## Documents
 
-## ベースプロジェクト
+The documents below are written in Japanese.
 
-- [C4NDY](https://github.com/yamamo2shun1/C4NDY) — STK / KeyVLM（STM32G491 + TinyUSB、USB Audio + HID）
+- [Specification v0.1](docs/spec-v0.1.md) — decided and open items in one place
+- [Circuit design v1](docs/circuit-design-v1.md) — main board structure, pin assignment and wiring
+- [Circuit design start notes](docs/circuit-design-start.md) — the current STK pin assignment and the starting point for the new design (as of 2026-11-25)
+- [KiCad work notes](KiCad/STKEY/WORK_NOTES.md) — how the schematic was drawn
+- [Main firmware](STM32CubeIDE/STKEY/README.md) — keymap, sticks, encoder MIDI and the configuration HID commands
+- [UF2 bootloader](STM32CubeIDE/STKEY_Boot/README.md) — how to enter UF2 mode and the flash layout
+- [Bring-up firmware](STM32CubeIDE/STKEY_Bringup/README.md) — for checking that the boards work
+- [STKEY Configurator](web/README.md) — browser (WebHID) tool for changing the keymap and LEDs
 
-## ライセンス
+## Base project
 
-下に挙げるもの以外は [MIT License](LICENSE.md)。
+- [C4NDY](https://github.com/yamamo2shun1/C4NDY) — STK / KeyVLM (STM32G491 + TinyUSB, USB Audio + HID)
 
-- [`KiCad`](KiCad/) の回路図と基板のデータは [CERN Open Hardware Licence Version 2 – Permissive](KiCad/LICENSE)（`CERN-OHL-P-2.0`）。
-- [`Plasticity`](Plasticity/) の筐体の設計データは [CERN Open Hardware Licence Version 2 – Permissive](Plasticity/LICENSE)（`CERN-OHL-P-2.0`）。
-- ファームウェアに含む外部のコード（TinyUSB、STM32G4 の HAL / CMSIS、SEGGER RTT）は、それぞれのライセンスに従う。
+## License
+
+Everything except the items below is under the [MIT License](LICENSE.md).
+
+- The schematic and board data in [`KiCad`](KiCad/) are under the [CERN Open Hardware Licence Version 2 – Permissive](KiCad/LICENSE) (`CERN-OHL-P-2.0`).
+- The enclosure design data in [`Plasticity`](Plasticity/) are under the [CERN Open Hardware Licence Version 2 – Permissive](Plasticity/LICENSE) (`CERN-OHL-P-2.0`).
+- Third-party code in the firmware (TinyUSB, STM32G4 HAL / CMSIS, SEGGER RTT) is under its own license.
