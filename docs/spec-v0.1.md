@@ -4,12 +4,12 @@
 更新: 2026-12-12（基板の製造とファームウェアの実装で決まった内容を反映）
 
 ## コンセプト
-- C4NDY STK（37キー、STM32G491、TinyUSB）をベースにした新プロジェクト。GitHub の公開リポジトリ [yamamo2shun1/STKEY](https://github.com/yamamo2shun1/STKEY) で開発している。
-- **オーディオ機能は搭載しない**（デバイスをキメラ化させないため）。Vinyl Tracer連携は本機の役割から外す。
+- [C4NDY STK](https://github.com/yamamo2shun1/C4NDY)（37キー、STM32G491、TinyUSB）をベースにした新プロジェクト。GitHub の公開リポジトリ [yamamo2shun1/STKEY](https://github.com/yamamo2shun1/STKEY) で開発している。
+- **オーディオ機能は搭載しない**（デバイスをキメラ化させないため）。
 - USB **HID + MIDI 複合デバイス** とする。
 
 ## キー部
-- 配列は STK と同じ **横10列 × 縦4行** のオーソリニア。現行のマトリクス／スキャン構成（74HC165/164）と Confiseur の TOML レイアウト構造を流用する。
+- 配列は STK と同じ **横10列 × 縦4行** のオーソリニア。現行のマトリクス／スキャン構成（74HC165/164）と [Confiseur](https://github.com/yamamo2shun1/Confiseur) の TOML レイアウト構造を流用する。
 - スイッチは **38 個**（4 行目の 5・6 列目にはスイッチがない）。
 - キースイッチは現行通り Gateron Low Profile 2.0 + KS-27 ホットスワップを前提とする。
 - 左右5列ずつのクラスタの間を広げ、中央にスペースを作る（現行STKで左端に寄っていたコネクタ類の混雑は、オーディオ廃止により解消する）。
@@ -34,7 +34,7 @@
 - 流用資産: TinyUSB の HID 実装、Confiseur によるリマップ。
 - 更新は STK の DFU ではなく **UF2 ブートローダー**（USB メモリ `STKEYBOOT` に `.uf2` をコピー）にした。
 - USB は HID キーボード ＋ 設定用 HID ＋ MIDI の複合デバイス（TinyUSB 0.21.0）。
-- 設定は Confiseur（v0.15.0 で STKEY に対応）と、ブラウザの設定ツール（WebHID、https://stkey.jumbleq.io/）で変えられる。
+- 設定は Confiseur（v0.15.0 で STKEY に対応）と、ブラウザの設定ツール（WebHID、<https://stkey.jumbleq.io/>）で変えられる。
 - マウス機能は持たない（STK のマウスのキーは何もしない）。
 
 ## MIDI

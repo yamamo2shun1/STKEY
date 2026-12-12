@@ -1,6 +1,6 @@
 # STKEY
 
-C4NDY STK をベースにした、ジョイスティック付きキーボードの新プロジェクト。
+[C4NDY STK](https://github.com/yamamo2shun1/C4NDY) をベースにした、ジョイスティック付きキーボードの新プロジェクト。
 
 ## コンセプト
 
@@ -8,7 +8,7 @@ C4NDY STK をベースにした、ジョイスティック付きキーボード�
 - ジョイスティックをメイン基板から分離し、親指の自然な向きに合わせて、手前＋中央方向へ傾けて設置する
 - 中央にロータリーエンコーダーを 2×2 ブロックで4個搭載
 - USB HID + MIDI の複合デバイス（オーディオ機能は搭載しない）
-- MCU は STM32G474（STM32G474CET6）、ファームウェアは TinyUSB ベース。キーマップの書き換えは Confiseur（v0.15.0 以降）かブラウザの設定ツールで行う
+- MCU は STM32G474（STM32G474CET6）、ファームウェアは TinyUSB ベース。キーマップの書き換えは [Confiseur](https://github.com/yamamo2shun1/Confiseur)（v0.15.0 以降）かブラウザの設定ツールで行う
 - ファームウェアの更新は UF2（ドライブ `STKEYBOOT` に `.uf2` をコピー）
 
 ## ドキュメント
@@ -20,7 +20,7 @@ C4NDY STK をベースにした、ジョイスティック付きキーボード�
 - [本番ファームウェア](STM32CubeIDE/STKEY/README.md) — キーマップ、スティック、エンコーダーの MIDI、設定用 HID のコマンド
 - [UF2 ブートローダー](STM32CubeIDE/STKEY_Boot/README.md) — UF2 モードへの入り方と Flash の割り当て
 - [立ち上げ確認ファームウェア](STM32CubeIDE/STKEY_Bringup/README.md) — 基板の動作確認用
-- [STKEY Configurator](web/README.md) — ブラウザ（WebHID）でキーマップと LED を変える設定ツール（https://stkey.jumbleq.io/）
+- [STKEY Configurator](web/README.md) — ブラウザ（WebHID）でキーマップと LED を変える設定ツール（<https://stkey.jumbleq.io/>）
 
 ## ベースプロジェクト
 

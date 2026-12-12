@@ -1,6 +1,6 @@
 # STKEY Configurator
 
-STKEY のキーマップ、スティック、エンコーダーの LED をブラウザから変える設定ツール。WebHID で STKEY の設定用 HID（Confiseur と同じ通信仕様）につなぐ。Next.js の静的書き出し（`out/`）で作る。
+STKEY のキーマップ、スティック、エンコーダーの LED をブラウザから変える設定ツール。WebHID で STKEY の設定用 HID（[Confiseur](https://github.com/yamamo2shun1/Confiseur) と同じ通信仕様）につなぐ。Next.js の静的書き出し（`out/`）で作る。
 
 公開先: https://stkey.jumbleq.io/
 

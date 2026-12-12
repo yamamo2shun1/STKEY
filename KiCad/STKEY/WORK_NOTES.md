@@ -6,7 +6,7 @@
 
 ## プロジェクト構成（雛形を作成済み）
 
-C4NDY の KVL_STK プロジェクトをコピーして改名したもの。
+[C4NDY](https://github.com/yamamo2shun1/C4NDY) の [KVL_STK](https://github.com/yamamo2shun1/C4NDY/tree/main/KiCad/KVL_STK) プロジェクトをコピーして改名したもの。
 
 | ファイル | 由来 | 状態 |
 |---|---|---|

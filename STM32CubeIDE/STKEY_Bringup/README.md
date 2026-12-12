@@ -242,7 +242,7 @@ RTT（チャネル 0）のログは、GDB Server か J-Link Commander の接続�
 | `Core/Src/usb_descriptors.c` | USB ディスクリプタ（HID キーボード + MIDI） |
 | `Core/Inc/tusb_config.h` | TinyUSB の設定 |
 | `Core/Src/stm32g4xx_hal_msp.c` | PB4 / PB6（ENC1_B / ENC2_B）の UCPD dead battery プルダウンを解除 |
-| `Drivers/` | STM32G4 HAL / CMSIS（C4NDY_STK からコピー。HAL 1.2.4。`stm32g474xx.h` は cmsis-device-g4 v1.2.4 から取得） |
+| `Drivers/` | STM32G4 HAL / CMSIS（[C4NDY_STK](https://github.com/yamamo2shun1/C4NDY/tree/main/STM32CubeIDE/C4NDY_STK) からコピー。HAL 1.2.4。`stm32g474xx.h` は cmsis-device-g4 v1.2.4 から取得） |
 | `Core/Startup/startup_stm32g474xx.s` | cmsis-device-g4 v1.2.4 のテンプレート |
 | `Core/Src/SEGGER_RTT*.c` | SEGGER RTT（C4NDY_STK からコピー） |
 | `STM32G474CETX_FLASH.ld` | Flash 512KB 全体と RAM 128KB（SRAM1＋SRAM2＋CCM SRAM の連続エイリアス）を使う |

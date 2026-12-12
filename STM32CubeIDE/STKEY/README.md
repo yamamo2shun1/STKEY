@@ -3,7 +3,7 @@
 STKEY メイン基板（STM32G474CET6）の本番ファームウェア。
 UF2 ブートローダー（`../STKEY_Boot`）から起動する。単体では動かない。
 
-今はキーボードとして使える段階。キーマップ、レイヤー、スティックは C4NDY STK と同じ形で動き、設定用 HID（Confiseur の通信仕様）でキーマップを読み書きして Flash に保存できる。エンコーダーは MIDI の Control Change を送り、RGB LED は選んでいる側を表示する。
+今はキーボードとして使える段階。キーマップ、レイヤー、スティックは [C4NDY STK](https://github.com/yamamo2shun1/C4NDY) と同じ形で動き、設定用 HID（[Confiseur](https://github.com/yamamo2shun1/Confiseur) の通信仕様）でキーマップを読み書きして Flash に保存できる。エンコーダーは MIDI の Control Change を送り、RGB LED は選んでいる側を表示する。
 
 ## 書き換え
 
@@ -37,7 +37,7 @@ UF2 ブートローダー（`../STKEY_Boot`）から起動する。単体では�
 | 1 | 設定用 HID（ベンダー定義 0xFF00、レポート ID なし、IN / OUT とも 32 バイト） | OUT 0x02 / IN 0x82、10ms |
 | 2、3 | MIDI（Audio Control + MIDI Streaming、ケーブル 1 本） | OUT 0x03 / IN 0x83、64 バイト |
 
-- 設定用 HID は C4NDY STK と同じ形で、Confiseur の通信仕様を載せている（下の「設定」）。ブラウザの設定ツール（`../../web`、https://stkey.jumbleq.io/）も WebHID でこれを使う。
+- 設定用 HID は C4NDY STK と同じ形で、Confiseur の通信仕様を載せている（下の「設定」）。ブラウザの設定ツール（`../../web`、<https://stkey.jumbleq.io/>）も WebHID でこれを使う。
 - MIDI はエンコーダー用（下の「エンコーダーと MIDI」）。ホストからのメッセージは読み捨てる。
 - キーボードの LED（Caps Lock など）の出力レポートは `g_stkey.host_leds` に記録する。
 

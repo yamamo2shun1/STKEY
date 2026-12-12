@@ -2,7 +2,7 @@
 
 作成: 2026-11-25（2026-11-25 改訂: メインボードのモジュール構造を廃し、キーボード基板に一体化する方針を反映）
 状況: 基板は JLCPCB で製造し、2026-12-11 に実機で立ち上げ確認を終えた（SWD、HSE、USB、キースキャン、スティックの ADC、RGB LED、エンコーダー。`STM32CubeIDE/STKEY_Bringup/README.md`）。下の各「実施結果」にある「実機未確認」は配線当時の記録。
-参照元: C4NDY プロジェクトの `KiCad/C4NDY_mainboard/C4NDY.kicad_sch` と `KiCad/KVL_STK/`（KVL_STK.kicad_sch / ICs.kicad_sch / LEDs.kicad_sch）を実物から抽出して設計した。
+参照元: [C4NDY](https://github.com/yamamo2shun1/C4NDY) プロジェクトの `KiCad/C4NDY_mainboard/C4NDY.kicad_sch` と `KiCad/KVL_STK/`（KVL_STK.kicad_sch / ICs.kicad_sch / LEDs.kicad_sch）を実物から抽出して設計した。
 
 ## 1. 全体構成
 
