@@ -11,3 +11,6 @@
 KiCad/STKEY/jlcpcb/
 
 KiCad/STKEY-Stick/jlcpcb/
+
+# KiCad reports (DRC / ERC) and images
+KiCad/*/output/
