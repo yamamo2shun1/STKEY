@@ -20,7 +20,7 @@
 - [本番ファームウェア](STM32CubeIDE/STKEY/README.md) — キーマップ、スティック、エンコーダーの MIDI、設定用 HID のコマンド
 - [UF2 ブートローダー](STM32CubeIDE/STKEY_Boot/README.md) — UF2 モードへの入り方と Flash の割り当て
 - [立ち上げ確認ファームウェア](STM32CubeIDE/STKEY_Bringup/README.md) — 基板の動作確認用
-- [STKEY Configurator](web/README.md) — ブラウザ（WebHID）でキーマップと LED を変える設定ツール（<https://stkey.jumbleq.io/>）
+- [STKEY Configurator](web/README.md) — ブラウザ（WebHID）でキーマップと LED を変える設定ツール
 
 ## ベースプロジェクト
 
