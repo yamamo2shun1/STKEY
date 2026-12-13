@@ -48,6 +48,7 @@ GitHub Releases でリリースを公開したときにも動く。紹介ペー�
 
 - リポジトリの Settings → Pages で、Source を「GitHub Actions」、独自ドメインを `stkey.jumbleq.io` にしている（DNS は `yamamo2shun1.github.io` への CNAME）。
 - `NEXT_BASE_PATH` には `actions/configure-pages` が返すパスを渡す。独自ドメインではルートに置くので空になる（独自ドメインをやめると `/STKEY` になる）。
+- カードの写真やページの URL は、`app/layout.tsx` の `SITE_URL`（`https://stkey.jumbleq.io`）から作る。公開先を変えたときは、ここも変える。
 
 ## ファイル
 
@@ -57,7 +58,8 @@ GitHub Releases でリリースを公開したときにも動く。紹介ペー�
 | `app/hid/keycodes.ts` | キーコードの一覧（名前は Confiseur の TOML と同じ、値はファームウェアの `keymap.h` と同じ） |
 | `app/hid/transport.ts` | WebHID で 1 つずつ要求を送り、返事を待つ |
 | `app/hid/use-stkey.ts` | 接続・読み込み・書き込みの状態を持つ React フック |
-| `app/layout.tsx` | 全ページ共通のフォント（Inter、Space Grotesk、JetBrains Mono。`next/font` でビルド時に取り込む）とメタデータ |
+| `app/layout.tsx` | 全ページ共通のフォント（Inter、Space Grotesk、JetBrains Mono。`next/font` でビルド時に取り込む）とメタデータ（Discord や X にリンクを貼ったときのカードの OGP / Twitter のタグを含む） |
+| `app/opengraph-image.jpg`、`app/twitter-image.jpg` | リンクを貼ったときのカードの写真（1200 × 630）。同じ名前の `.alt.txt` はその説明文。Configurator のページは `app/configurator/page.tsx` でこの写真を指している |
 | `app/site-header.tsx` | 紹介ページと Configurator で共通のヘッダー |
 | `app/latest-release.ts` | 最新のファームウェアのリリース（番号、ページ、公開日）をビルド時に GitHub API から読む |
 | `app/page.tsx` | 紹介ページ（`/`） |
