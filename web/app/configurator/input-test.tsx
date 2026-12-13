@@ -10,8 +10,8 @@ import {
   type DeviceConfig,
   type StickPosition,
   type SticksReading,
-} from "./hid/protocol.ts";
-import { KC_NULL, keyLabel, modifierLabels } from "./hid/keycodes.ts";
+} from "../hid/protocol.ts";
+import { KC_NULL, keyLabel, modifierLabels } from "../hid/keycodes.ts";
 
 const POLL_MS = 30;
 const HIDDEN_POLL_MS = 250;

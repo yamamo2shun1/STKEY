@@ -37,7 +37,7 @@ UF2 ブートローダー（`../STKEY_Boot`）から起動する。単体では�
 | 1 | 設定用 HID（ベンダー定義 0xFF00、レポート ID なし、IN / OUT とも 32 バイト） | OUT 0x02 / IN 0x82、10ms |
 | 2、3 | MIDI（Audio Control + MIDI Streaming、ケーブル 1 本） | OUT 0x03 / IN 0x83、64 バイト |
 
-- 設定用 HID は C4NDY STK と同じ形で、Confiseur の通信仕様を載せている（下の「設定」）。[STKEY Configurator](https://stkey.jumbleq.io/)（ブラウザ、`../../web`）も WebHID でこれを使う。
+- 設定用 HID は C4NDY STK と同じ形で、Confiseur の通信仕様を載せている（下の「設定」）。[STKEY Configurator](https://stkey.jumbleq.io/configurator/)（ブラウザ、`../../web`）も WebHID でこれを使う。
 - MIDI はエンコーダー用（下の「エンコーダーと MIDI」）。ホストからのメッセージは読み捨てる。
 - キーボードの LED（Caps Lock など）の出力レポートは `g_stkey.host_leds` に記録する。
 

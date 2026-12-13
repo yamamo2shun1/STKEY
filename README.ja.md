@@ -12,7 +12,7 @@
 - ジョイスティックをメイン基板から分離し、親指の自然な向きに合わせて、手前＋中央方向へ傾けて設置する
 - 中央にロータリーエンコーダーを 2×2 ブロックで4個搭載
 - USB HID + MIDI の複合デバイス
-- MCU は STM32G474（STM32G474CET6）、ファームウェアは TinyUSB ベース。キーマップの書き換えは [STKEY Configurator](https://stkey.jumbleq.io/)（ブラウザ）か [Confiseur](https://github.com/yamamo2shun1/Confiseur)（v0.15.0 以降）で行う
+- MCU は STM32G474（STM32G474CET6）、ファームウェアは TinyUSB ベース。キーマップの書き換えは [STKEY Configurator](https://stkey.jumbleq.io/configurator/)（ブラウザ）か [Confiseur](https://github.com/yamamo2shun1/Confiseur)（v0.15.0 以降）で行う
 - ファームウェアの更新は UF2（ドライブ `STKEYBOOT` に `.uf2` をコピー）
 
 ## ドキュメント
@@ -24,7 +24,7 @@
 - [本番ファームウェア](STM32CubeIDE/STKEY/README.md) — キーマップ、スティック、エンコーダーの MIDI、設定用 HID のコマンド
 - [UF2 ブートローダー](STM32CubeIDE/STKEY_Boot/README.md) — UF2 モードへの入り方と Flash の割り当て
 - [立ち上げ確認ファームウェア](STM32CubeIDE/STKEY_Bringup/README.md) — 基板の動作確認用
-- [STKEY Configurator](web/README.md) — ブラウザ（WebHID）でキーマップと LED を変える設定ツール
+- [STKEY のウェブサイト](web/README.md) — 紹介ページと、ブラウザ（WebHID）でキーマップと LED を変える設定ツール STKEY Configurator
 
 ## ベースプロジェクト
 

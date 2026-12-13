@@ -1,10 +1,15 @@
-# STKEY Configurator
+# STKEY のウェブサイト（紹介ページと STKEY Configurator）
 
-STKEY のキーマップ、スティック、エンコーダーの LED をブラウザから変える設定ツール。WebHID で STKEY の設定用 HID（[Confiseur](https://github.com/yamamo2shun1/Confiseur) と同じ通信仕様）につなぐ。Next.js の静的書き出し（`out/`）で作る。
+STKEY の紹介ページと、STKEY Configurator（キーマップ、スティック、エンコーダーの LED をブラウザから変える設定ツール）をまとめたサイト。Next.js の静的書き出し（`out/`）で作る。
 
-公開先: https://stkey.jumbleq.io/
+| ページ | URL | 内容 |
+|---|---|---|
+| 紹介ページ | https://stkey.jumbleq.io/ | 一般のユーザー向けの紹介。写真、特長、仕様、ファームウェアの更新手順（ダウンロードは GitHub Releases の最新版） |
+| STKEY Configurator | https://stkey.jumbleq.io/configurator/ | 設定ツール。WebHID で STKEY の設定用 HID（[Confiseur](https://github.com/yamamo2shun1/Confiseur) と同じ通信仕様）につなぐ |
 
-## できること
+2 つのページは同じヘッダー（`app/site-header.tsx`）を使う。
+
+## Configurator でできること
 
 - 2 つのレイアウトそれぞれの normal 層・upper 層（4 行 × 10 列）と、左右のスティック（8 方向）のキーと修飾キーを変える
 - エンコーダーの LED の色（normal の色）と明るさを変える
@@ -50,6 +55,12 @@ npm run build      # out/ に静的ファイルを書き出す
 | `app/hid/keycodes.ts` | キーコードの一覧（名前は Confiseur の TOML と同じ、値はファームウェアの `keymap.h` と同じ） |
 | `app/hid/transport.ts` | WebHID で 1 つずつ要求を送り、返事を待つ |
 | `app/hid/use-stkey.ts` | 接続・読み込み・書き込みの状態を持つ React フック |
-| `app/page.tsx` | 画面 |
-| `app/input-test.tsx` | 入力テスト（キー入力の欄とスティックの表示） |
+| `app/layout.tsx` | 全ページ共通のフォント（Inter、Space Grotesk、JetBrains Mono。`next/font` でビルド時に取り込む）とメタデータ |
+| `app/site-header.tsx` | 紹介ページと Configurator で共通のヘッダー |
+| `app/page.tsx` | 紹介ページ（`/`） |
+| `app/configurator/page.tsx` | Configurator のページ（`/configurator/`） |
+| `app/configurator/configurator.tsx` | Configurator の画面 |
+| `app/configurator/input-test.tsx` | 入力テスト（キー入力の欄とスティックの表示） |
+| `app/globals.css` | スタイル（共通のヘッダー、Configurator、紹介ページ） |
+| `images/` | 紹介ページの写真（長辺 1600px に縮小したもの） |
 | `tests/` | `protocol.ts` と `keycodes.ts` の単体テスト（`node --test`） |

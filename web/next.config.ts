@@ -7,6 +7,8 @@ const basePath = process.env.NEXT_BASE_PATH ?? "";
 const nextConfig: NextConfig = {
   output: "export",
   basePath,
+  // /configurator/ is written as configurator/index.html.
+  trailingSlash: true,
   images: { unoptimized: true },
 };
 

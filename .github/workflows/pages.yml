@@ -1,4 +1,4 @@
-name: Deploy STKEY Configurator to GitHub Pages
+name: Deploy STKEY website to GitHub Pages
 
 on:
   push:

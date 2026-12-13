@@ -12,7 +12,7 @@ A new keyboard project with joysticks, based on [C4NDY STK](https://github.com/y
 - The joysticks sit on boards separate from the main board, tilted toward the front and the center to match the natural direction of the thumbs
 - Four rotary encoders in a 2×2 block in the center
 - USB HID + MIDI composite device
-- The MCU is an STM32G474 (STM32G474CET6) and the firmware is based on TinyUSB. Keymaps are changed with [STKEY Configurator](https://stkey.jumbleq.io/) (in the browser) or [Confiseur](https://github.com/yamamo2shun1/Confiseur) (v0.15.0 or later)
+- The MCU is an STM32G474 (STM32G474CET6) and the firmware is based on TinyUSB. Keymaps are changed with [STKEY Configurator](https://stkey.jumbleq.io/configurator/) (in the browser) or [Confiseur](https://github.com/yamamo2shun1/Confiseur) (v0.15.0 or later)
 - Firmware is updated over UF2 (copy a `.uf2` file to the `STKEYBOOT` drive)
 
 ## Documents
@@ -26,7 +26,7 @@ The documents below are written in Japanese.
 - [Main firmware](STM32CubeIDE/STKEY/README.md) — keymap, sticks, encoder MIDI and the configuration HID commands
 - [UF2 bootloader](STM32CubeIDE/STKEY_Boot/README.md) — how to enter UF2 mode and the flash layout
 - [Bring-up firmware](STM32CubeIDE/STKEY_Bringup/README.md) — for checking that the boards work
-- [STKEY Configurator](web/README.md) — browser (WebHID) tool for changing the keymap and LEDs
+- [STKEY website](web/README.md) — the introduction page and STKEY Configurator, the browser (WebHID) tool for changing the keymap and LEDs
 
 ## Base project
 
