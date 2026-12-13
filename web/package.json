@@ -10,7 +10,7 @@
     "dev": "next dev",
     "build": "next build",
     "test": "npm run test:unit && npm run lint && npm run build",
-    "test:unit": "node --experimental-strip-types --test tests/protocol.test.mjs tests/keycodes.test.mjs",
+    "test:unit": "node --experimental-strip-types --test tests/protocol.test.mjs tests/keycodes.test.mjs tests/latest-release.test.mjs",
     "lint": "eslint . --ignore-pattern .next --ignore-pattern out"
   },
   "dependencies": {

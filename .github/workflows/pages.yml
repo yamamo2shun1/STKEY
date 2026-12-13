@@ -6,6 +6,10 @@ on:
     paths:
       - "web/**"
       - ".github/workflows/pages.yml"
+  # Rebuild so the introduction page shows the new firmware release and its date
+  # (see the rebuild-on-release job).
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -14,11 +18,27 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  # The release run only starts the run on main; keep it out of the deploy group
+  # so that the run it starts does not cancel it.
+  group: ${{ github.event_name == 'release' && 'pages-release' || 'pages' }}
   cancel-in-progress: true
 
 jobs:
+  # A release run is on the tag, and the github-pages environment deploys only
+  # from main, so run this workflow again on main instead of building here.
+  rebuild-on-release:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Run this workflow on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+
   build:
+    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -51,6 +71,8 @@ jobs:
         env:
           # e.g. /STKEY for https://<owner>.github.io/STKEY/
           NEXT_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          # For reading the latest release from the GitHub API during the build.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run build
 
       - name: Upload Pages artifact

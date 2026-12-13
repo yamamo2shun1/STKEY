@@ -4,7 +4,7 @@ STKEY の紹介ページと、STKEY Configurator（キーマップ、スティ�
 
 | ページ | URL | 内容 |
 |---|---|---|
-| 紹介ページ | https://stkey.jumbleq.io/ | 一般のユーザー向けの紹介。写真、特長、仕様、ファームウェアの更新手順（ダウンロードは GitHub Releases の最新版） |
+| 紹介ページ | https://stkey.jumbleq.io/ | 一般のユーザー向けの紹介。写真、特長、仕様、ファームウェアの更新手順（ダウンロードのボタンに、GitHub Releases の最新版の番号と公開日を出す） |
 | STKEY Configurator | https://stkey.jumbleq.io/configurator/ | 設定ツール。WebHID で STKEY の設定用 HID（[Confiseur](https://github.com/yamamo2shun1/Confiseur) と同じ通信仕様）につなぐ |
 
 2 つのページは同じヘッダー（`app/site-header.tsx`）を使う。
@@ -44,6 +44,8 @@ npm run build      # out/ に静的ファイルを書き出す
 
 `main` に `web/` か `.github/workflows/pages.yml` の変更が push されると、GitHub Actions（`../.github/workflows/pages.yml`）が単体テスト・lint・ビルドをして GitHub Pages に置く。Actions のページから手動でも動かせる（workflow_dispatch）。
 
+GitHub Releases でリリースを公開したときにも動く。紹介ページは最新のリリースの番号と公開日をビルド時に GitHub API から読むので、リリースのたびに作り直す必要がある。リリースのイベントはタグの上で動き、`github-pages` 環境は `main` からしか公開できないので、このときは `main` の上でワークフローを動かし直すだけにする（`rebuild-on-release` ジョブ）。GitHub に届かないときは、番号と日付を出さずに最新のリリースへのリンクだけにする（ビルドは止めない）。
+
 - リポジトリの Settings → Pages で、Source を「GitHub Actions」、独自ドメインを `stkey.jumbleq.io` にしている（DNS は `yamamo2shun1.github.io` への CNAME）。
 - `NEXT_BASE_PATH` には `actions/configure-pages` が返すパスを渡す。独自ドメインではルートに置くので空になる（独自ドメインをやめると `/STKEY` になる）。
 
@@ -57,10 +59,11 @@ npm run build      # out/ に静的ファイルを書き出す
 | `app/hid/use-stkey.ts` | 接続・読み込み・書き込みの状態を持つ React フック |
 | `app/layout.tsx` | 全ページ共通のフォント（Inter、Space Grotesk、JetBrains Mono。`next/font` でビルド時に取り込む）とメタデータ |
 | `app/site-header.tsx` | 紹介ページと Configurator で共通のヘッダー |
+| `app/latest-release.ts` | 最新のファームウェアのリリース（番号、ページ、公開日）をビルド時に GitHub API から読む |
 | `app/page.tsx` | 紹介ページ（`/`） |
 | `app/configurator/page.tsx` | Configurator のページ（`/configurator/`） |
 | `app/configurator/configurator.tsx` | Configurator の画面 |
 | `app/configurator/input-test.tsx` | 入力テスト（キー入力の欄とスティックの表示） |
 | `app/globals.css` | スタイル（共通のヘッダー、Configurator、紹介ページ） |
 | `images/` | 紹介ページの写真（長辺 1600px に縮小したもの） |
-| `tests/` | `protocol.ts` と `keycodes.ts` の単体テスト（`node --test`） |
+| `tests/` | `protocol.ts`、`keycodes.ts`、`latest-release.ts` の単体テスト（`node --test`） |

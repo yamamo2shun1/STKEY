@@ -144,6 +144,8 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .site main a:hover { color: #ffd95c; }
 .section { width: min(1200px, 100%); margin: 0 auto; padding: 56px 24px; }
 .section-last { padding-bottom: 96px; }
+/* Keep the section top clear of the sticky header when a nav link jumps to it. */
+.section[id] { scroll-margin-top: 64px; }
 .section h2 { margin: 0 0 36px; font: 700 36px/1.15 var(--display); letter-spacing: -.01em; }
 .eyebrow { margin: 0 0 12px; color: var(--brand); font: 600 12px/1.4 var(--mono); letter-spacing: .16em; }
 .eyebrow-teal { color: var(--accent); }

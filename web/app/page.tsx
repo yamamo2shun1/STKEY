@@ -2,11 +2,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { GITHUB_URL, SiteHeader } from "./site-header.tsx";
+import { getLatestRelease } from "./latest-release.ts";
 import top from "../images/stkey-top.jpg";
 import front from "../images/stkey-front.jpg";
 import sticks from "../images/stkey-sticks.jpg";
 
-const FIRMWARE_URL = `${GITHUB_URL}/releases/latest`;
+const LATEST_RELEASE_URL = `${GITHUB_URL}/releases/latest`;
 
 const FEATURES = [
   {
@@ -46,7 +47,8 @@ const CONFIGURATOR_POINTS = [
   "One click into UF2 mode for firmware updates",
 ];
 
-export default function Home() {
+export default async function Home() {
+  const release = await getLatestRelease();
   return (
     <div className="site">
       <SiteHeader page="home" />
@@ -151,8 +153,9 @@ export default function Home() {
           <p className="eyebrow">FIRMWARE</p>
           <div className="firmware-heading">
             <h2>Update in three steps</h2>
-            <a href={FIRMWARE_URL} className="button button-ghost">
-              Download firmware <span className="muted-mono">latest release</span>
+            <a href={release?.url ?? LATEST_RELEASE_URL} className="button button-ghost">
+              Download firmware{" "}
+              <span className="muted-mono">{release ? `${release.tag} · ${release.date}` : "latest release"}</span>
             </a>
           </div>
           <ol className="step-grid">
