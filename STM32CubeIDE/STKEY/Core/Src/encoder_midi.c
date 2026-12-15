@@ -12,8 +12,9 @@
  *   side (not saved).
  * - Each detent changes the value of the selected side by 1 (clockwise
  *   up), limited to 0..127, and sends it as Control Change. The values
- *   start at 0 (nothing is sent at start-up) and are kept per side, so
- *   switching back continues from the value left there (not saved).
+ *   start at 64, the middle of the range (nothing is sent at start-up), and
+ *   are kept per side, so switching back continues from the value left
+ *   there (not saved).
  * - LED colour: "normal" LED colour of the current layout scaled by the
  *   LED intensity of that layout (settings.c, Confiseur led / intensity).
  * - All LEDs are off while the USB bus is suspended (suspend current).
@@ -41,10 +42,18 @@
 #define CC_LEFT_BASE   16U /* ENC1..4 left  = CC16..19 */
 #define CC_RIGHT_BASE  20U /* ENC1..4 right = CC20..23 */
 #define CC_MAX         127
+#define CC_INITIAL     64U /* middle of 0..127 */
 #define STARTUP_MS     STICKS_CENTER_READY_MS /* fade in for half, fade out for half */
 
 static uint8_t side[ENCODER_COUNT];               /* SIDE_LEFT / 1 = right */
-static uint8_t cc_value[ENCODER_COUNT][SIDES];    /* last value per side */
+/* last value per side */
+_Static_assert(ENCODER_COUNT == 4U, "cc_value initialiser below has 4 encoders");
+static uint8_t cc_value[ENCODER_COUNT][SIDES] = {
+    {CC_INITIAL, CC_INITIAL},
+    {CC_INITIAL, CC_INITIAL},
+    {CC_INITIAL, CC_INITIAL},
+    {CC_INITIAL, CC_INITIAL},
+};
 static uint8_t prev_sw;
 static bool startup_done;
 static uint32_t startup_start_ms;
