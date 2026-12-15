@@ -26,8 +26,8 @@ extern "C"
 #define USER_SW_Pin        GPIO_PIN_10
 #define USER_SW_GPIO_Port  GPIOB
 
-/* Firmware version, BCD (USB bcdDevice): 0x0092 = 0.9.2 */
-#define STKEY_FW_BCD       0x0092U
+/* Firmware version, BCD (USB bcdDevice): 0x0093 = 0.9.3 */
+#define STKEY_FW_BCD       0x0093U
 
 /* HSE: X1 SG-310SCF (24MHz oscillator) -> R26 -> PF0, used in bypass mode */
 #define HSE_EXPECTED_HZ    24000000UL
@@ -81,7 +81,7 @@ extern "C"
         uint32_t keymap_layout;   /* 0 = layout 1, 1 = layout 2 (KC_LAYOUT) */
         uint32_t upper_holders;   /* Upper keys held (upper layer active when > 0) */
         uint32_t stick_dir[2];    /* left / right stick direction (0 - 8, 4 = none, see stick_input.h) */
-        uint32_t settings_source; /* 0 = defaults, 1 = loaded from Flash (settings.c) */
+        uint32_t settings_source; /* 0 = defaults, 1 = loaded from Flash, 2 = loaded from a version 1 record (settings.c) */
         uint32_t settings_seq;    /* sequence number of the last saved record (0 = none) */
         uint32_t settings_saves;  /* records written since reset */
         uint32_t settings_errors; /* failed erase / program / verify */

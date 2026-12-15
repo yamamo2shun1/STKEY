@@ -5,6 +5,7 @@ import {
   CMD_STICKS,
   decodeDeviceInfo,
   decodeKeys,
+  decodeMidi,
   decodeStatus,
   decodeSticks,
   decodeVersion,
@@ -13,10 +14,13 @@ import {
   encodeIntensityWrite,
   encodeKeysWrite,
   encodeLedWrite,
+  encodeMidiWrite,
   encodeRead,
   FACTORY_RESET_REPORT,
   hasSwitch,
   hexToRgb,
+  MIDI_READ_REPORT,
+  midiEqual,
   REPORT_SIZE,
   resetReason,
   rgbToHex,
@@ -105,7 +109,7 @@ test("colour conversion", () => {
   assert.throws(() => hexToRgb("red"));
 });
 
-test("0xFB reads the sticks: int16 x / y, direction, raw values", () => {
+test("0xFB reads the sticks: int16 x / y, direction, raw values, encoders", () => {
   assert.deepEqual(bytes(STICKS_REPORT, 2), [0xfb, 0x00]);
   const data = new Uint8Array(REPORT_SIZE);
   const view = new DataView(data.buffer);
@@ -119,6 +123,7 @@ test("0xFB reads the sticks: int16 x / y, direction, raw values", () => {
   view.setInt16(11, -2000, true);
   data[13] = 7;
   [2048, 2050, 4095, 0].forEach((v, i) => view.setUint16(14 + 2 * i, v, true));
+  data.set([0x05, 3, 0xff, 0, 128], 22);
   assert.deepEqual(decodeSticks(data), {
     centered: true,
     layout: 1,
@@ -127,6 +132,8 @@ test("0xFB reads the sticks: int16 x / y, direction, raw values", () => {
       { x: -3, y: -2000, dir: 7 },
     ],
     raw: [2048, 2050, 4095, 0],
+    encoderSides: 0x05,
+    encoderPositions: [3, 0xff, 0, 128],
   });
   data[1] = 0xf5;
   assert.equal(decodeSticks(data), null);
@@ -157,4 +164,20 @@ test("0xFC also reports why STKEY last started", () => {
   assert.equal(resetReason({ ...info, resetFlags: 0x04, bootCount: 2 }), "Reset button (NRST)");
   assert.equal(resetReason({ ...info, resetFlags: 0x24, bootCount: 2 }), "Watchdog reset");
   assert.equal(resetReason({ version: 0x0091, resetFlags: 0, bootCount: 0 }), null);
+});
+
+test("0xFD reads and writes the encoder MIDI settings", () => {
+  assert.deepEqual(bytes(MIDI_READ_REPORT, 3), [0xfd, 0x00, 0x00]);
+  const midi = { channel: 9, cc: [[16, 20], [17, 21], [18, 22], [1, 127]] };
+  const write = encodeMidiWrite(midi);
+  assert.equal(write.length, REPORT_SIZE);
+  assert.deepEqual(bytes(write, 11), [0xfd, 0x01, 9, 16, 17, 18, 1, 20, 21, 22, 127]);
+
+  const data = new Uint8Array(REPORT_SIZE);
+  data.set([0x00, 0xfd, ...write.slice(2, 11)]);
+  assert.deepEqual(decodeMidi(data), midi);
+  assert.ok(midiEqual(decodeMidi(data), midi));
+  assert.ok(!midiEqual(midi, { ...midi, channel: 0 }));
+  data[1] = 0xfc;
+  assert.equal(decodeMidi(data), null);
 });

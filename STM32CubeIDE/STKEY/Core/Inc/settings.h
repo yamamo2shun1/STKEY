@@ -1,7 +1,7 @@
 /**
  ******************************************************************************
  * @file    settings.h
- * @brief   STKEY: settings in internal Flash (keymaps, layout, LED values)
+ * @brief   STKEY: settings in internal Flash (keymaps, layout, LED values, MIDI)
  ******************************************************************************
  */
 
@@ -24,10 +24,14 @@ extern "C"
 #define SETTINGS_LED_SHIFT  2U
 #define SETTINGS_LED_COLORS 3U
 
-    /* Load the newest valid record from Flash into the keymaps / layout / LED values (defaults if none). */
+/* MIDI of the encoders (encoder_midi.c), the same for both layouts */
+#define SETTINGS_ENCODERS   4U
+#define SETTINGS_ENC_SIDES  2U /* 0 = left, 1 = right */
+
+    /* Load the newest valid record from Flash into the keymaps / layout / LED values / MIDI (defaults if none). */
     void Settings_Init(void);
 
-    /* Save the current keymaps, layout and LED values. Takes up to ~200ms when the area has to be erased. */
+    /* Save the current keymaps, layout, LED values and MIDI. Takes up to ~200ms when the area has to be erased. */
     bool Settings_SaveAll(void);
 
     /* Save only the layout: the keymaps and LED values of the last save are kept (unsaved changes are not stored). */
@@ -41,6 +45,12 @@ extern "C"
     void Settings_SetLedColor(uint8_t layout, uint8_t color, const uint8_t rgb[3]);
     uint8_t Settings_GetIntensity(uint8_t layout);
     void Settings_SetIntensity(uint8_t layout, uint8_t value);
+
+    /* MIDI channel 0 - 15 (= channel 1 - 16) and Control Change number 0 - 127 per encoder and side */
+    uint8_t Settings_GetMidiChannel(void);
+    void Settings_SetMidiChannel(uint8_t channel);
+    uint8_t Settings_GetMidiCc(uint8_t encoder, uint8_t side);
+    void Settings_SetMidiCc(uint8_t encoder, uint8_t side, uint8_t cc);
 
 #ifdef __cplusplus
 }

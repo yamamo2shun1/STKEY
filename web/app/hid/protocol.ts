@@ -1,4 +1,4 @@
-// STKEY configuration HID protocol (Confiseur / C4NDY STK commands + 0xFA - 0xFC).
+// STKEY configuration HID protocol (Confiseur / C4NDY STK commands + 0xFA - 0xFD).
 // Reports are 32 bytes without a report ID. See
 // STM32CubeIDE/STKEY/Core/Src/config_hid.c for the firmware side.
 
@@ -26,6 +26,7 @@ export const CMD_FACTORY_RESET = 0xf9;
 export const CMD_UF2_MODE = 0xfa;
 export const CMD_STICKS = 0xfb;
 export const CMD_VERSION = 0xfc;
+export const CMD_MIDI = 0xfd;
 
 export const SEL_NORMAL = 0x01;
 export const SEL_UPPER = 0x02;
@@ -110,6 +111,35 @@ export const FACTORY_RESET_REPORT = report([CMD_FACTORY_RESET]);
 export const UF2_MODE_REPORT = report([CMD_UF2_MODE, 0x55, 0x46, 0x32]); // 'U' 'F' '2'
 export const STICKS_REPORT = report([CMD_STICKS]);
 export const VERSION_REPORT = report([CMD_VERSION]);
+export const MIDI_READ_REPORT = report([CMD_MIDI, 0x00]);
+
+/** Encoder MIDI settings (0xFD), the same for both layouts. */
+export const ENCODERS = 4;
+export const ENC_SIDES = 2; // 0 = left, 1 = right
+
+export interface MidiConfig {
+  channel: number; // 0 - 15 (= MIDI channel 1 - 16)
+  cc: number[][]; // [ENCODERS][ENC_SIDES], 0 - 127
+}
+
+/** Reply to 0xFD 0x00. null if the reply is for another command. */
+export function decodeMidi(data: Uint8Array): MidiConfig | null {
+  if (data.length < 11 || data[1] !== CMD_MIDI) return null;
+  return {
+    channel: data[2] & 0x0f,
+    cc: Array.from({ length: ENCODERS }, (_, n) => Array.from({ length: ENC_SIDES }, (_, s) => data[3 + s * ENCODERS + n] & 0x7f)),
+  };
+}
+
+export function encodeMidiWrite(midi: MidiConfig): Uint8Array {
+  const bytes = [CMD_MIDI, 0x01, midi.channel & 0x0f];
+  for (let s = 0; s < ENC_SIDES; s++) for (let n = 0; n < ENCODERS; n++) bytes.push(midi.cc[n][s] & 0x7f);
+  return report(bytes);
+}
+
+export function midiEqual(a: MidiConfig | null, b: MidiConfig | null): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
 
 export function decodeKeys(data: Uint8Array, count: number): KeyEntry[] {
   return Array.from({ length: count }, (_, i) => ({ code: data[2 * i], mods: data[2 * i + 1] }));
@@ -194,6 +224,8 @@ export interface SticksReading {
   layout: number; // current layout on the device (0 / 1)
   sticks: [StickPosition, StickPosition]; // left, right
   raw: number[]; // J1 X, J1 Y, J2 X, J2 Y (0 - 4095)
+  encoderSides: number; // bit n = ENC(n+1) on its right side (0 from firmware 0.9.2 and earlier)
+  encoderPositions: number[]; // low byte of the detents since start-up per encoder (changes when turned; 0 from 0.9.2 and earlier)
 }
 
 /** Reply to 0xFB. null if the reply is for another command. */
@@ -210,6 +242,8 @@ export function decodeSticks(data: Uint8Array): SticksReading | null {
     layout: data[3],
     sticks: [stick(4), stick(9)],
     raw: [0, 1, 2, 3].map((i) => view.getUint16(14 + 2 * i, true)),
+    encoderSides: data[22] ?? 0,
+    encoderPositions: Array.from({ length: ENCODERS }, (_, n) => data[23 + n] ?? 0),
   };
 }
 

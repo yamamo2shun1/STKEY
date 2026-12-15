@@ -24,6 +24,8 @@
  *   0xFA         'U','F','2' restart into UF2 mode (100ms later)   [1]=0xFA [2]=0x01
  *   0xFB                    read the sticks (input test)           see below
  *   0xFC                    read the firmware version and reset    [1]=0xFC [2..3]=STKEY_FW_BCD, see below
+ *   0xFD         0x00       read the encoder MIDI settings         [1]=0xFD, see below
+ *   0xFD         0x01       write the encoder MIDI settings        -
  *
  * - Write payload: report[2 + 2 * col] = key code, report[3 + 2 * col] =
  *   modifier bits (M_*); LED colour report[2..4] = r, g, b; intensity
@@ -47,11 +49,19 @@
  *   x, y (int16 little endian, ADC counts from the rest position, right and
  *   up > 0, 0 until measured) and the direction (0 - 8, 4 = none; as
  *   g_stkey.stick_dir), then [14..21] the raw ADC values (uint16 little
- *   endian) of J1 X, J1 Y, J2 X, J2 Y.
+ *   endian) of J1 X, J1 Y, J2 X, J2 Y. [22] bit n = ENC(n+1) on its right
+ *   side (g_stkey.enc_side), [23..26] = low byte of g_enc.position of
+ *   ENC1..4 (detents since start-up, wraps; the configurator shows which
+ *   encoder was turned). Firmware 0.9.2 and earlier send 0 in [22..26].
  * - 0xFC (STKEY only): [2..3] = STKEY_FW_BCD, little endian (0x0091 = 0.9.1,
  *   the USB bcdDevice), [4] = g_stkey.reset_flags (STKEY_RESET_*, why the
  *   MCU last restarted), [5..8] = g_stkey.boot_count (uint32 little endian,
  *   starts since power-on). Firmware 0.9.1 sends 0 in [4..8].
+ * - 0xFD (STKEY only): MIDI channel and Control Change numbers of the
+ *   encoders (the same for both layouts). Payload of the write and of the
+ *   read reply: [2] = channel 0 - 15 (= 1 - 16), [3..6] = CC numbers of
+ *   ENC1..4 left, [7..10] = ENC1..4 right (0 - 127). Takes effect at once;
+ *   0xF5 saves it.
  * - Unknown commands, bad rows and short reports are ignored.
  *
  * Runs in tud_task() (main loop context), like Keyboard_Task(): no locking
@@ -60,6 +70,8 @@
  */
 
 #include "config_hid.h"
+
+#include "encoder.h"
 
 #include "keyboard.h"
 #include "keymap.h"
@@ -80,6 +92,10 @@
 #define CMD_UF2_MODE      0xFAU
 #define CMD_STICKS        0xFBU
 #define CMD_VERSION       0xFCU
+#define CMD_MIDI          0xFDU
+
+#define MIDI_READ         0x00U
+#define MIDI_WRITE        0x01U
 
 /* Same value and register as BOOT_REQUEST_MAGIC in STKEY_Boot/Core/Inc/boot_config.h */
 #define BOOT_REQUEST_MAGIC 0x32465542UL /* "BUF2" */
@@ -133,7 +149,42 @@ static void reply_sticks(void)
     {
         put_u16(&data[14U + (2U * ch)], Sticks_GetRaw((StickChannel) ch));
     }
+    data[22] = (uint8_t) g_stkey.enc_side;
+    for (uint32_t n = 0; n < ENCODER_COUNT; n++)
+    {
+        data[23U + n] = (uint8_t) g_enc.position[n];
+    }
     reply(data);
+}
+
+/* 0xFD: MIDI channel and CC numbers of the encoders (settings.c). */
+static void midi_command(const uint8_t* report)
+{
+    if (report[1] == MIDI_WRITE)
+    {
+        Settings_SetMidiChannel(report[2]);
+        for (uint8_t n = 0; n < SETTINGS_ENCODERS; n++)
+        {
+            for (uint8_t s = 0; s < SETTINGS_ENC_SIDES; s++)
+            {
+                Settings_SetMidiCc(n, s, report[3U + (s * SETTINGS_ENCODERS) + n]);
+            }
+        }
+    }
+    else if (report[1] == MIDI_READ)
+    {
+        uint8_t data[USB_CONFIG_REPORT_SIZE] = {0};
+        data[1]                              = CMD_MIDI;
+        data[2]                              = Settings_GetMidiChannel();
+        for (uint8_t n = 0; n < SETTINGS_ENCODERS; n++)
+        {
+            for (uint8_t s = 0; s < SETTINGS_ENC_SIDES; s++)
+            {
+                data[3U + (s * SETTINGS_ENCODERS) + n] = Settings_GetMidiCc(n, s);
+            }
+        }
+        reply(data);
+    }
 }
 
 /*
@@ -318,6 +369,9 @@ void ConfigHid_OnReport(const uint8_t* report, uint16_t len)
         reply(data);
         break;
     }
+    case CMD_MIDI:
+        midi_command(report);
+        break;
     default:
         break;
     }

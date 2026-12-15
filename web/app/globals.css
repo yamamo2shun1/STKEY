@@ -107,6 +107,19 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .led-row input[type="color"] { width: 48px; height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: none; }
 .led-row input[type="range"] { flex: 1; accent-color: var(--accent); }
 .led-value { min-width: 48px; text-align: right; font: 600 12px/1 var(--mono); }
+.midi-card { grid-column: 1 / -1; }
+.midi-grid { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 14px; }
+@media (max-width: 760px) { .midi-grid { grid-template-columns: 1fr; } }
+.midi-table { width: 100%; max-width: 420px; border-collapse: collapse; }
+.midi-table th { padding: 0 8px 8px 0; color: var(--muted); font: 600 10px/1 var(--mono); letter-spacing: .1em; text-align: left; text-transform: uppercase; }
+.midi-table tbody th { padding: 4px 12px 4px 0; color: var(--text); font: 600 12px/1 var(--mono); letter-spacing: 0; text-transform: none; }
+.midi-table td { padding: 4px 8px 4px 0; }
+.midi-table input { width: 100%; min-width: 0; min-height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); font: 500 13px/1 var(--mono); }
+.midi-table input:focus { outline: none; border-color: var(--accent); }
+.midi-table input[aria-invalid="true"] { border-color: var(--warn); }
+.midi-table input[data-selected="true"] { background: var(--accent-soft); }
+.midi-table input[data-turned="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(77, 232, 208, .35); transition: none; }
+.midi-table input { transition: border-color .4s, box-shadow .4s; }
 .input-test { margin-top: 16px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 24px; align-items: start; }
 @media (max-width: 960px) { .input-test { grid-template-columns: 1fr; } }
 .input-test textarea { width: 100%; min-height: 160px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); color: var(--text); font: 14px/1.5 var(--mono); resize: vertical; }

@@ -4,7 +4,9 @@
  * @brief   STKEY: encoders -> MIDI Control Change, RGB LEDs below the encoders
  *
  * Each encoder has two LEDs below it (left / right, rgb_led.h) and two
- * Control Change numbers, one per side:
+ * Control Change numbers, one per side. The numbers and the MIDI channel
+ * (one for all encoders) are settings (settings.c, config_hid.c 0xFD);
+ * the defaults are:
  *   left  side: ENC1..4 = CC16..19
  *   right side: ENC1..4 = CC20..23      (MIDI channel 1)
  * - The LED of the selected side is lit, the other one is off. All
@@ -37,10 +39,7 @@
 
 #define SIDES          2U
 #define SIDE_LEFT      0U
-#define MIDI_CHANNEL   0U  /* channel 1 */
-#define MIDI_CC_STATUS (0xB0U | MIDI_CHANNEL)
-#define CC_LEFT_BASE   16U /* ENC1..4 left  = CC16..19 */
-#define CC_RIGHT_BASE  20U /* ENC1..4 right = CC20..23 */
+#define MIDI_CC_STATUS 0xB0U /* | channel (settings) */
 #define CC_MAX         127
 #define CC_INITIAL     64U /* middle of 0..127 */
 #define STARTUP_MS     STICKS_CENTER_READY_MS /* fade in for half, fade out for half */
@@ -61,7 +60,7 @@ static bool startup_started;
 
 static uint8_t cc_number(uint32_t enc, uint32_t s)
 {
-    return (uint8_t) (((s == SIDE_LEFT) ? CC_LEFT_BASE : CC_RIGHT_BASE) + enc);
+    return Settings_GetMidiCc((uint8_t) enc, (uint8_t) s);
 }
 
 static void update_status(void)
@@ -200,7 +199,7 @@ void EncoderMidi_Task(void)
         }
         cc_value[n][s] = (uint8_t) value;
 
-        if (USB_MidiSend(MIDI_CC_STATUS, cc_number(n, s), cc_value[n][s]))
+        if (USB_MidiSend((uint8_t) (MIDI_CC_STATUS | Settings_GetMidiChannel()), cc_number(n, s), cc_value[n][s]))
         {
             g_stkey.midi_sent++;
         }

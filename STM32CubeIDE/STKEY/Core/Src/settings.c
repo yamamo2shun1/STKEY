@@ -1,7 +1,7 @@
 /**
  ******************************************************************************
  * @file    settings.c
- * @brief   STKEY: settings in internal Flash (keymaps, layout, LED values)
+ * @brief   STKEY: settings in internal Flash (keymaps, layout, LED values, MIDI)
  *
  * Area: 0x0807B000 - 0x0807EFFF (16KB), between the application and the
  * boot metadata (STKEY_Boot/Core/Inc/boot_config.h). The bootloader never
@@ -14,6 +14,12 @@
  *   A record cut off by a power loss is skipped; with no valid record the
  *   defaults are used.
  * - CRC: CRC peripheral in its reset configuration (as STKEY_Boot).
+ * - Version 2 (firmware 0.9.3) adds the MIDI channel and CC numbers
+ *   at the end of the data, so its records are longer and the slots are at
+ *   other addresses. Without a version 2 record the last valid version 1
+ *   record (440 bytes per slot) is loaded, with the MIDI defaults. Whenever
+ *   the area holds no version 2 record but is not empty, the first save
+ *   erases it before writing, so version 1 and 2 records are never mixed.
  *
  * In dual-bank mode (FLASH_OPTR.DBANK = 1, 2KB pages) the area is in bank 2
  * while the code runs from bank 1, so the CPU keeps running during an
@@ -32,12 +38,25 @@
 #define SETTINGS_BASE         0x0807B000UL
 #define SETTINGS_SIZE         0x4000UL /* 16KB */
 #define SETTINGS_MAGIC        0x31534B53UL /* "SKS1" */
-#define SETTINGS_VERSION      1U
+#define SETTINGS_VERSION      2U
+#define SETTINGS_VERSION_V1   1U
 #define ERASED_WORD           0xFFFFFFFFUL
 
 #define DUAL_BANK_PAGE_SIZE   0x800U   /* 2KB */
 #define SINGLE_BANK_PAGE_SIZE 0x1000U  /* 4KB */
 #define DUAL_BANK_BANK_SIZE   0x40000U /* 256KB */
+
+/* Version 1 data (firmware 0.9.0 - 0.9.2). Version 2 starts with the same bytes. */
+typedef struct
+{
+    uint8_t layout;
+    uint8_t intensity[KEYMAP_LAYOUTS];
+    uint8_t reserved;
+    KeyEntry normal[KEYMAP_LAYOUTS][KEYMAP_ROWS][KEYMAP_COLS];
+    KeyEntry upper[KEYMAP_LAYOUTS][KEYMAP_ROWS][KEYMAP_COLS];
+    KeyEntry stick[KEYMAP_LAYOUTS][KEYMAP_STICKS][KEYMAP_STICK_DIRS];
+    uint8_t led[KEYMAP_LAYOUTS][SETTINGS_LED_COLORS][3];
+} SettingsDataV1;
 
 typedef struct
 {
@@ -48,10 +67,15 @@ typedef struct
     KeyEntry upper[KEYMAP_LAYOUTS][KEYMAP_ROWS][KEYMAP_COLS];
     KeyEntry stick[KEYMAP_LAYOUTS][KEYMAP_STICKS][KEYMAP_STICK_DIRS];
     uint8_t led[KEYMAP_LAYOUTS][SETTINGS_LED_COLORS][3];
+    uint8_t midi_channel;                                    /* 0 - 15 */
+    uint8_t midi_cc[SETTINGS_ENCODERS][SETTINGS_ENC_SIDES]; /* 0 - 127 */
 } SettingsData;
+
+_Static_assert(offsetof(SettingsData, midi_channel) == sizeof(SettingsDataV1), "version 2 starts with the version 1 data");
 
 #define RECORD_HEADER_SIZE 16U
 #define RECORD_PAD         ((8U - ((RECORD_HEADER_SIZE + sizeof(SettingsData) + 4U) % 8U)) % 8U)
+#define RECORD_PAD_V1      ((8U - ((RECORD_HEADER_SIZE + sizeof(SettingsDataV1) + 4U) % 8U)) % 8U)
 
 typedef struct
 {
@@ -65,11 +89,25 @@ typedef struct
     uint32_t crc; /* over everything before it */
 } SettingsRecord;
 
+typedef struct
+{
+    uint32_t magic;
+    uint16_t version;
+    uint16_t size;
+    uint32_t seq;
+    uint32_t reserved;
+    SettingsDataV1 data;
+    uint8_t pad[RECORD_PAD_V1];
+    uint32_t crc;
+} SettingsRecordV1;
+
 _Static_assert(offsetof(SettingsRecord, data) == RECORD_HEADER_SIZE, "record header");
+_Static_assert(sizeof(SettingsRecordV1) == 440U, "version 1 records as written by firmware 0.9.0 - 0.9.2");
 _Static_assert((sizeof(SettingsRecord) % 8U) == 0U, "records are programmed in double words");
 _Static_assert(offsetof(SettingsRecord, crc) == (sizeof(SettingsRecord) - 4U), "CRC is the last word");
 
-#define SETTINGS_SLOTS (SETTINGS_SIZE / sizeof(SettingsRecord))
+#define SETTINGS_SLOTS    (SETTINGS_SIZE / sizeof(SettingsRecord))
+#define SETTINGS_SLOTS_V1 (SETTINGS_SIZE / sizeof(SettingsRecordV1))
 
 /* clang-format off */
 static const uint8_t default_led[SETTINGS_LED_COLORS][3] = {
@@ -81,8 +119,11 @@ static const uint8_t default_led[SETTINGS_LED_COLORS][3] = {
 
 static uint8_t led_color[KEYMAP_LAYOUTS][SETTINGS_LED_COLORS][3];
 static uint8_t led_intensity[KEYMAP_LAYOUTS];
+static uint8_t midi_channel;
+static uint8_t midi_cc[SETTINGS_ENCODERS][SETTINGS_ENC_SIDES];
 static SettingsData saved; /* contents of the last valid record (or the defaults) */
 static uint32_t last_seq;
+static bool erase_before_save; /* the area holds other records (version 1 or broken ones) */
 
 /*--------------------------------------------------------------------
  * Flash access
@@ -202,6 +243,27 @@ static bool slot_erased(uint32_t slot)
     return true;
 }
 
+/* Last valid version 1 record (NULL if none), for the first start after an update from 0.9.2 or earlier. */
+static const SettingsRecordV1* find_last_v1(void)
+{
+    const SettingsRecordV1* last = NULL;
+
+    for (uint32_t slot = 0U; slot < SETTINGS_SLOTS_V1; slot++)
+    {
+        const SettingsRecordV1* const record = (const SettingsRecordV1*) (SETTINGS_BASE + (slot * sizeof(SettingsRecordV1)));
+        if (record->magic == ERASED_WORD)
+        {
+            break;
+        }
+        if ((record->magic == SETTINGS_MAGIC) && (record->version == SETTINGS_VERSION_V1) && (record->size == sizeof(SettingsDataV1)) &&
+            (record->crc == crc32(record, offsetof(SettingsRecordV1, crc))))
+        {
+            last = record;
+        }
+    }
+    return last;
+}
+
 /* Last valid record (NULL if none); *next = first slot after the used ones. */
 static const SettingsRecord* find_last(uint32_t* next)
 {
@@ -240,10 +302,14 @@ static bool write_record(const SettingsData* data)
 
     (void) find_last(&next);
     bool ok = true;
-    if ((next >= SETTINGS_SLOTS) || !slot_erased(next))
+    if (erase_before_save || (next >= SETTINGS_SLOTS) || !slot_erased(next))
     {
         ok   = flash_erase_area();
         next = 0U;
+        if (ok)
+        {
+            erase_before_save = false;
+        }
     }
     ok = ok && flash_program((uint32_t) slot_record(next), &record, sizeof(record));
 
@@ -273,6 +339,8 @@ static void gather(SettingsData* data)
     memcpy(data->upper, g_keymap_upper, sizeof(data->upper));
     memcpy(data->stick, g_keymap_stick, sizeof(data->stick));
     memcpy(data->led, led_color, sizeof(data->led));
+    data->midi_channel = midi_channel;
+    memcpy(data->midi_cc, midi_cc, sizeof(data->midi_cc));
 }
 
 static void apply(const SettingsData* data)
@@ -283,6 +351,14 @@ static void apply(const SettingsData* data)
     memcpy(g_keymap_upper, data->upper, sizeof(g_keymap_upper));
     memcpy(g_keymap_stick, data->stick, sizeof(g_keymap_stick));
     memcpy(led_color, data->led, sizeof(led_color));
+    midi_channel = data->midi_channel & 0x0FU;
+    for (uint32_t n = 0; n < SETTINGS_ENCODERS; n++)
+    {
+        for (uint32_t s = 0; s < SETTINGS_ENC_SIDES; s++)
+        {
+            midi_cc[n][s] = data->midi_cc[n][s] & 0x7FU;
+        }
+    }
 }
 
 static void load_defaults(void)
@@ -293,6 +369,12 @@ static void load_defaults(void)
     {
         led_intensity[l] = 0x80U; /* 50% */
         memcpy(led_color[l], default_led, sizeof(default_led));
+    }
+    midi_channel = 0U; /* channel 1 */
+    for (uint32_t n = 0; n < SETTINGS_ENCODERS; n++)
+    {
+        midi_cc[n][0] = (uint8_t) (16U + n); /* left:  CC16 - 19 */
+        midi_cc[n][1] = (uint8_t) (20U + n); /* right: CC20 - 23 */
     }
 }
 
@@ -310,6 +392,20 @@ void Settings_Init(void)
         apply(&record->data);
         last_seq                = record->seq;
         g_stkey.settings_source = 1U;
+    }
+    else
+    {
+        erase_before_save                 = !slot_erased(0U);
+        const SettingsRecordV1* const old = find_last_v1();
+        if (old != NULL)
+        {
+            SettingsData data;
+            gather(&data); /* defaults, for the MIDI values */
+            memcpy(&data, &old->data, sizeof(old->data));
+            apply(&data);
+            last_seq                = old->seq;
+            g_stkey.settings_source = 2U;
+        }
     }
     gather(&saved);
     g_stkey.settings_seq = last_seq;
@@ -369,5 +465,28 @@ void Settings_SetIntensity(uint8_t layout, uint8_t value)
     if (layout < KEYMAP_LAYOUTS)
     {
         led_intensity[layout] = value;
+    }
+}
+
+uint8_t Settings_GetMidiChannel(void)
+{
+    return midi_channel;
+}
+
+void Settings_SetMidiChannel(uint8_t channel)
+{
+    midi_channel = channel & 0x0FU;
+}
+
+uint8_t Settings_GetMidiCc(uint8_t encoder, uint8_t side)
+{
+    return ((encoder < SETTINGS_ENCODERS) && (side < SETTINGS_ENC_SIDES)) ? midi_cc[encoder][side] : 0U;
+}
+
+void Settings_SetMidiCc(uint8_t encoder, uint8_t side, uint8_t cc)
+{
+    if ((encoder < SETTINGS_ENCODERS) && (side < SETTINGS_ENC_SIDES))
+    {
+        midi_cc[encoder][side] = cc & 0x7FU;
     }
 }

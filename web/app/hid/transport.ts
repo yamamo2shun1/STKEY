@@ -28,10 +28,14 @@ import {
   CMD_UF2_MODE,
   decodeSticks,
   decodeDeviceInfo,
+  decodeMidi,
+  encodeMidiWrite,
+  MIDI_READ_REPORT,
   STICKS_REPORT,
   VERSION_REPORT,
   type DeviceConfig,
   type DeviceInfo,
+  type MidiConfig,
   type KeyEntry,
   type LayoutConfig,
   type Rgb,
@@ -44,7 +48,7 @@ export const HID_FILTERS: HIDDeviceFilter[] = [
 ];
 
 const READ_TIMEOUT_MS = 1000;
-const VERSION_TIMEOUT_MS = 300; // firmware 0.9.0 and earlier do not answer 0xFC
+const VERSION_TIMEOUT_MS = 300; // older firmware does not answer 0xFC (0.9.0 and earlier) / 0xFD (0.9.2 and earlier)
 const STATUS_TIMEOUT_MS = 3000; // saving may erase the 16KB settings area (~0.2s)
 
 export function isConfigInterface(device: HIDDevice): boolean {
@@ -155,10 +159,11 @@ export class StkeyTransport {
     });
   }
 
-  /** Send the whole configuration (takes effect at once) and save it in Flash. */
-  writeAndSave(config: DeviceConfig): Promise<boolean> {
+  /** Send the whole configuration (takes effect at once) and save it in Flash. midi: null when the firmware has no 0xFD. */
+  writeAndSave(config: DeviceConfig, midi: MidiConfig | null): Promise<boolean> {
     return this.exclusive(async () => {
       for (const report of encodeConfigWrites(config)) await this.send(report);
+      if (midi) await this.send(encodeMidiWrite(midi));
       return this.command(SAVE_REPORT, CMD_SAVE);
     });
   }
@@ -166,6 +171,17 @@ export class StkeyTransport {
   /** Back to the firmware defaults (saved in Flash). */
   factoryReset(): Promise<boolean> {
     return this.exclusive(() => this.command(FACTORY_RESET_REPORT, CMD_FACTORY_RESET));
+  }
+
+  /** Encoder MIDI settings (0xFD), or null when the firmware does not answer (0.9.2 and earlier). */
+  readMidi(): Promise<MidiConfig | null> {
+    return this.exclusive(async () => {
+      try {
+        return decodeMidi(await this.request(MIDI_READ_REPORT, (d) => decodeMidi(d) !== null, VERSION_TIMEOUT_MS));
+      } catch {
+        return null;
+      }
+    });
   }
 
   /** Firmware version and why it last started (0xFC), or null when the firmware does not answer (0.9.0 and earlier). */

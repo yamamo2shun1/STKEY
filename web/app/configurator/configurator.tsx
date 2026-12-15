@@ -1,18 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Cable, Download, RefreshCw, RotateCcw, Save, TriangleAlert, Unplug, Usb, X } from "lucide-react";
 import {
   cloneConfig,
   COLS,
   configsEqual,
+  ENC_SIDES,
+  ENCODERS,
   formatVersion,
+  midiEqual,
   hasSwitch,
   resetReason,
   hexToRgb,
   rgbToHex,
   ROWS,
   STICK_DIRS,
+  type MidiConfig,
+  type SticksReading,
   type DeviceConfig,
   type KeyEntry,
 } from "../hid/protocol.ts";
@@ -40,6 +45,10 @@ function sameEntry(a: KeyEntry, b: KeyEntry): boolean {
   return a.code === b.code && a.mods === b.mods;
 }
 
+function cloneMidi(midi: MidiConfig): MidiConfig {
+  return { channel: midi.channel, cc: midi.cc.map((row) => [...row]) };
+}
+
 export function Configurator() {
   const stkey = useStkey();
   const [layout, setLayout] = useState(0);
@@ -48,16 +57,55 @@ export function Configurator() {
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [draft, setDraft] = useState<DeviceConfig | null>(null);
   const [source, setSource] = useState<DeviceConfig | null>(null);
+  const [midiDraft, setMidiDraft] = useState<MidiConfig | null>(null);
+  const [midiSource, setMidiSource] = useState<MidiConfig | null>(null);
 
   // Start editing again from what the device has whenever it is read.
   if (stkey.deviceConfig !== source) {
     setSource(stkey.deviceConfig);
     setDraft(stkey.deviceConfig ? cloneConfig(stkey.deviceConfig) : null);
   }
+  if (stkey.deviceMidi !== midiSource) {
+    setMidiSource(stkey.deviceMidi);
+    setMidiDraft(stkey.deviceMidi ? cloneMidi(stkey.deviceMidi) : null);
+  }
+
+  // Encoders turned on STKEY: the input test reads them with the sticks (0xFB) and the CC field
+  // of the turned encoder and its selected side lights up for a moment.
+  const [encoderSides, setEncoderSides] = useState(0);
+  const [turned, setTurned] = useState<{ enc: number; side: number; at: number } | null>(null);
+  const lastEncoders = useRef<{ positions: number[]; at: number } | null>(null);
+  const deviceReadSticks = stkey.readSticks;
+  const readSticks = useCallback(async (): Promise<SticksReading> => {
+    const reading = await deviceReadSticks();
+    const now = performance.now();
+    const last = lastEncoders.current;
+    lastEncoders.current = { positions: reading.encoderPositions, at: now };
+    setEncoderSides(reading.encoderSides);
+    // Compare only with a recent reading, so a reconnect or a pause (saving) does not light a field.
+    if (last && now - last.at < 1000) {
+      const enc = reading.encoderPositions.findIndex((p, n) => p !== last.positions[n]);
+      if (enc >= 0) setTurned({ enc, side: (reading.encoderSides >> enc) & 1, at: now });
+    }
+    return reading;
+  }, [deviceReadSticks]);
+
+  useEffect(() => {
+    if (!turned) return;
+    const timer = setTimeout(() => setTurned((t) => (t === turned ? null : t)), 900);
+    return () => clearTimeout(timer);
+  }, [turned]);
 
   const connected = stkey.status === "connected";
   const busy = stkey.busy !== null;
-  const dirty = draft !== null && source !== null && !configsEqual(draft, source);
+  const dirty = (draft !== null && source !== null && !configsEqual(draft, source)) || !midiEqual(midiDraft, midiSource);
+
+  const updateMidi = (change: (midi: MidiConfig) => void) => {
+    if (!midiDraft) return;
+    const next = cloneMidi(midiDraft);
+    change(next);
+    setMidiDraft(next);
+  };
 
   const update = (change: (config: DeviceConfig) => void) => {
     if (!draft) return;
@@ -258,6 +306,86 @@ export function Configurator() {
     );
   };
 
+  const renderMidi = () => {
+    const midi = midiDraft;
+    const used = new Map<number, number>();
+    if (midi) for (const row of midi.cc) for (const cc of row) used.set(cc, (used.get(cc) ?? 0) + 1);
+    const duplicated = [...used].filter(([, count]) => count > 1).map(([cc]) => cc);
+    return (
+      <section className="card midi-card" aria-labelledby="midi-title">
+        <p className="card-label">Both layouts</p>
+        <h2 id="midi-title">Encoder MIDI</h2>
+        {!midi ? (
+          <p>This firmware has fixed MIDI settings (channel 1, CC16–19 left, CC20–23 right). Update the firmware to change them.</p>
+        ) : (
+          <>
+            <p>
+              Each encoder sends Control Change on the side selected by pushing it. The channel is the same for all encoders. Turn an
+              encoder on STKEY to see its field light up.
+            </p>
+            <div className="midi-grid">
+              <div className="field midi-channel">
+                <label htmlFor="midi-channel">Channel</label>
+                <select
+                  id="midi-channel"
+                  value={midi.channel}
+                  onChange={(e) => updateMidi((m) => void (m.channel = Number(e.target.value)))}
+                >
+                  {Array.from({ length: 16 }, (_, ch) => (
+                    <option key={ch} value={ch}>
+                      {ch + 1}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <table className="midi-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Encoder</th>
+                    <th scope="col">Left CC</th>
+                    <th scope="col">Right CC</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Array.from({ length: ENCODERS }, (_, n) => (
+                    <tr key={n}>
+                      <th scope="row">ENC{n + 1}</th>
+                      {Array.from({ length: ENC_SIDES }, (_, s) => (
+                        <td key={s}>
+                          <input
+                            type="number"
+                            min={0}
+                            max={127}
+                            aria-label={`ENC${n + 1} ${s === 0 ? "left" : "right"} CC number`}
+                            aria-invalid={duplicated.includes(midi.cc[n][s]) || undefined}
+                            data-selected={((encoderSides >> n) & 1) === s || undefined}
+                            data-turned={(turned?.enc === n && turned.side === s) || undefined}
+                            value={midi.cc[n][s]}
+                            onChange={(e) => {
+                              const value = e.target.valueAsNumber;
+                              if (Number.isNaN(value)) return;
+                              updateMidi((m) => void (m.cc[n][s] = Math.min(127, Math.max(0, Math.round(value)))));
+                            }}
+                          />
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {duplicated.length > 0 && (
+              <p className="hint">
+                CC {duplicated.join(", ")} {duplicated.length > 1 ? "are" : "is"} used more than once. Those encoders change the same
+                value.
+              </p>
+            )}
+          </>
+        )}
+      </section>
+    );
+  };
+
   const renderFirmware = () => {
     const info = stkey.deviceInfo;
     const reason = info ? resetReason(info) : null;
@@ -426,14 +554,17 @@ export function Configurator() {
                 type="button"
                 className="ghost-button"
                 disabled={busy || !dirty}
-                onClick={() => source && setDraft(cloneConfig(source))}
+                onClick={() => {
+                  if (source) setDraft(cloneConfig(source));
+                  setMidiDraft(midiSource ? cloneMidi(midiSource) : null);
+                }}
               >
                 <X size={14} /> Discard
               </button>
               <button type="button" className="ghost-button" disabled={busy} onClick={stkey.reload}>
                 <RefreshCw size={14} /> Reload
               </button>
-              <button type="button" className="primary-button" disabled={busy || !dirty} onClick={() => stkey.writeAndSave(draft)}>
+              <button type="button" className="primary-button" disabled={busy || !dirty} onClick={() => stkey.writeAndSave(draft, midiDraft)}>
                 <Save size={15} /> {stkey.busy === "writing" ? "Saving…" : "Write & save"}
               </button>
             </div>
@@ -448,9 +579,10 @@ export function Configurator() {
             <div className="lower">
               {renderLed(draft)}
               {renderFirmware()}
+              {renderMidi()}
             </div>
 
-            {stkey.deviceConfig && <InputTest config={stkey.deviceConfig} active={!busy} readSticks={stkey.readSticks} />}
+            {stkey.deviceConfig && <InputTest config={stkey.deviceConfig} active={!busy} readSticks={readSticks} />}
           </>
         )}
 

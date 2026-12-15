@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { DeviceConfig, DeviceInfo, SticksReading } from "./protocol.ts";
+import type { DeviceConfig, DeviceInfo, MidiConfig, SticksReading } from "./protocol.ts";
 import { HID_FILTERS, isConfigInterface, StkeyTransport } from "./transport.ts";
 
 export type ConnectionStatus =
@@ -14,6 +14,13 @@ export type ConnectionStatus =
 
 export type BusyAction = "reading" | "writing" | "resetting" | "uf2" | null;
 
+/** Keymaps / LEDs of both layouts and the encoder MIDI settings (null: firmware 0.9.2 or earlier). */
+async function readSettings(t: StkeyTransport): Promise<{ config: DeviceConfig; midi: MidiConfig | null }> {
+  const config = await t.readConfig();
+  const midi = await t.readMidi();
+  return { config, midi };
+}
+
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -22,6 +29,7 @@ export function useStkey() {
   const [status, setStatus] = useState<ConnectionStatus>("checking");
   const [busy, setBusy] = useState<BusyAction>(null);
   const [deviceConfig, setDeviceConfig] = useState<DeviceConfig | null>(null);
+  const [deviceMidi, setDeviceMidi] = useState<MidiConfig | null>(null);
   const [deviceInfo, setDeviceInfo] = useState<DeviceInfo | null>(null); // null = firmware 0.9.0 or earlier
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -43,9 +51,10 @@ export function useStkey() {
       setBusy("reading");
       try {
         await transport.open();
-        const config = await transport.readConfig();
+        const settings = await readSettings(transport);
         setDeviceInfo(await transport.readDeviceInfo());
-        setDeviceConfig(config);
+        setDeviceMidi(settings.midi);
+        setDeviceConfig(settings.config);
         updateStatus("connected");
         setNotice(null);
       } catch (e) {
@@ -66,6 +75,7 @@ export function useStkey() {
       transportRef.current = null;
       if (transport) await transport.close().catch(() => undefined);
       setDeviceConfig(null);
+      setDeviceMidi(null);
       setDeviceInfo(null);
       updateStatus(next);
     },
@@ -139,8 +149,9 @@ export function useStkey() {
 
   const reload = useCallback(async () => {
     try {
-      const config = await run("reading", (t) => t.readConfig());
-      setDeviceConfig(config);
+      const settings = await run("reading", readSettings);
+      setDeviceMidi(settings.midi);
+      setDeviceConfig(settings.config);
       setNotice("Loaded the settings from STKEY.");
     } catch (e) {
       setError(`Could not read STKEY: ${message(e)}`);
@@ -149,14 +160,16 @@ export function useStkey() {
 
   /** Returns true when written and saved. */
   const writeAndSave = useCallback(
-    async (config: DeviceConfig) => {
+    async (config: DeviceConfig, midi: MidiConfig | null) => {
       try {
-        const saved = await run("writing", (t) => t.writeAndSave(config));
+        const saved = await run("writing", (t) => t.writeAndSave(config, midi));
         if (!saved) {
           setError("STKEY could not save the settings in Flash. The new settings work until it restarts.");
           return false;
         }
-        setDeviceConfig(await run("reading", (t) => t.readConfig()));
+        const settings = await run("reading", readSettings);
+        setDeviceMidi(settings.midi);
+        setDeviceConfig(settings.config);
         setNotice("Saved to STKEY.");
         return true;
       } catch (e) {
@@ -171,7 +184,9 @@ export function useStkey() {
     try {
       const ok = await run("resetting", (t) => t.factoryReset());
       if (!ok) setError("STKEY could not save the default settings.");
-      setDeviceConfig(await run("reading", (t) => t.readConfig()));
+      const settings = await run("reading", readSettings);
+      setDeviceMidi(settings.midi);
+      setDeviceConfig(settings.config);
       if (ok) setNotice("Restored the default settings.");
     } catch (e) {
       setError(`Could not reset STKEY: ${message(e)}`);
@@ -200,6 +215,7 @@ export function useStkey() {
     status,
     busy,
     deviceConfig,
+    deviceMidi,
     deviceInfo,
     error,
     notice,
