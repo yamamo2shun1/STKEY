@@ -78,7 +78,7 @@ export default async function Home() {
           </div>
           <Image
             src={top}
-            alt="STKEY from above: two blocks of black keys on a yellow base, four lit knobs in the center and a joystick under each block"
+            alt="STKEY from above: two blocks of black keys on a clear base, four lit knobs in the center and a joystick under each block"
             className="photo hero-photo"
             sizes="(max-width: 1100px) 100vw, 600px"
             priority
@@ -101,11 +101,11 @@ export default async function Home() {
         <section className="section photo-row" aria-label="Photos">
           <Image
             src={front}
-            alt="STKEY from the front, in front of a tablet on a stand, with the knobs lit blue and a joystick under each hand"
+            alt="STKEY from the front: the four knobs stand in the center, with a joystick in a black housing on each side"
             className="photo"
             sizes="(max-width: 800px) 100vw, 600px"
           />
-          <Image src={sticks} alt="Close-up of the two joysticks below the keys" className="photo" sizes="(max-width: 800px) 100vw, 600px" />
+          <Image src={sticks} alt="Close-up of the four knobs, lit from below, and the two joysticks next to them" className="photo" sizes="(max-width: 800px) 100vw, 600px" />
         </section>
 
         <section id="configurator" className="section">
