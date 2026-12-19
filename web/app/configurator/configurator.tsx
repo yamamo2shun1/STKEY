@@ -10,6 +10,7 @@ import {
   ENCODERS,
   formatVersion,
   midiEqual,
+  MIDI_MODES,
   UPPER_CC_OFF,
   hasSwitch,
   resetReason,
@@ -47,7 +48,7 @@ function sameEntry(a: KeyEntry, b: KeyEntry): boolean {
 }
 
 function cloneMidi(midi: MidiConfig): MidiConfig {
-  return { ...midi, cc: midi.cc.map((row) => [...row]) };
+  return { ...midi, cc: midi.cc.map((row) => [...row]), ...(midi.mode ? { mode: midi.mode.map((row) => [...row]) } : {}) };
 }
 
 export function Configurator() {
@@ -329,6 +330,13 @@ export function Configurator() {
               Each encoder sends Control Change on the side selected by pushing it. The channel is the same for all encoders. Turn an
               encoder on STKEY to see its field light up.{" "}
               {midi.upper !== undefined && "Upper sends its CC as 127 while held and 0 when released, on the same channel."}
+              {midi.mode && (
+                <>
+                  {" "}
+                  &ldquo;Absolute&rdquo; sends the value (0 - 127). The relative outputs send each step instead: Relative 64 = 64 ± n,
+                  Relative 2&apos;s = n, or 128 − n when turned down, Relative sign = n, or 64 + n when turned down.
+                </>
+              )}
             </p>
             <div className="midi-grid">
               <div className="field midi-channel">
@@ -349,8 +357,8 @@ export function Configurator() {
                 <thead>
                   <tr>
                     <th scope="col">Encoder</th>
-                    <th scope="col">Left CC</th>
-                    <th scope="col">Right CC</th>
+                    <th scope="col">Left CC{midi.mode && " / output"}</th>
+                    <th scope="col">Right CC{midi.mode && " / output"}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -359,21 +367,37 @@ export function Configurator() {
                       <th scope="row">ENC{n + 1}</th>
                       {Array.from({ length: ENC_SIDES }, (_, s) => (
                         <td key={s}>
-                          <input
-                            type="number"
-                            min={0}
-                            max={127}
-                            aria-label={`ENC${n + 1} ${s === 0 ? "left" : "right"} CC number`}
-                            aria-invalid={duplicated.includes(midi.cc[n][s]) || undefined}
-                            data-selected={((encoderSides >> n) & 1) === s || undefined}
-                            data-turned={(turned?.enc === n && turned.side === s) || undefined}
-                            value={midi.cc[n][s]}
-                            onChange={(e) => {
-                              const value = e.target.valueAsNumber;
-                              if (Number.isNaN(value)) return;
-                              updateMidi((m) => void (m.cc[n][s] = Math.min(127, Math.max(0, Math.round(value)))));
-                            }}
-                          />
+                          <div className="midi-cell">
+                            <input
+                              type="number"
+                              min={0}
+                              max={127}
+                              aria-label={`ENC${n + 1} ${s === 0 ? "left" : "right"} CC number`}
+                              aria-invalid={duplicated.includes(midi.cc[n][s]) || undefined}
+                              data-selected={((encoderSides >> n) & 1) === s || undefined}
+                              data-turned={(turned?.enc === n && turned.side === s) || undefined}
+                              value={midi.cc[n][s]}
+                              onChange={(e) => {
+                                const value = e.target.valueAsNumber;
+                                if (Number.isNaN(value)) return;
+                                updateMidi((m) => void (m.cc[n][s] = Math.min(127, Math.max(0, Math.round(value)))));
+                              }}
+                            />
+                            {midi.mode && (
+                              <select
+                                aria-label={`ENC${n + 1} ${s === 0 ? "left" : "right"} output`}
+                                title={MIDI_MODES[midi.mode[n][s]][1]}
+                                value={midi.mode[n][s]}
+                                onChange={(e) => updateMidi((m) => void (m.mode![n][s] = Number(e.target.value)))}
+                              >
+                                {MIDI_MODES.map(([label, detail], i) => (
+                                  <option key={i} value={i} title={detail}>
+                                    {label}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                          </div>
                         </td>
                       ))}
                     </tr>

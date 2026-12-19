@@ -28,6 +28,13 @@ extern "C"
 #define SETTINGS_ENCODERS   4U
 #define SETTINGS_ENC_SIDES  2U /* 0 = left, 1 = right */
 
+/* Output mode per encoder and side: absolute value, or the detents of the last millisecond (+-63) as a relative value */
+#define SETTINGS_MIDI_ABSOLUTE      0U /* 0 - 127, kept per side */
+#define SETTINGS_MIDI_REL_OFFSET    1U /* binary offset: 64 + n (+1 = 65, -1 = 63) */
+#define SETTINGS_MIDI_REL_TWOS      2U /* two's complement: +1 = 1, -1 = 127 */
+#define SETTINGS_MIDI_REL_SIGN      3U /* sign and magnitude: +1 = 1, -1 = 65 */
+#define SETTINGS_MIDI_MODES         4U
+
 /* Upper CC (encoder_midi.c): 127 while an Upper key is held, 0 when released, on the MIDI channel above.
  * Bits 0 - 6 = CC number; SETTINGS_UPPER_CC_OFF set = not sent (the number is kept). */
 #define SETTINGS_UPPER_CC_OFF     0x80U
@@ -58,6 +65,9 @@ extern "C"
     void Settings_SetMidiCc(uint8_t encoder, uint8_t side, uint8_t cc);
     uint8_t Settings_GetUpperCc(void);
     void Settings_SetUpperCc(uint8_t value);
+    /* SETTINGS_MIDI_* per encoder and side (other values are ignored) */
+    uint8_t Settings_GetMidiMode(uint8_t encoder, uint8_t side);
+    void Settings_SetMidiMode(uint8_t encoder, uint8_t side, uint8_t mode);
 
 #ifdef __cplusplus
 }

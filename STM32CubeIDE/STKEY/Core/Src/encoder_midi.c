@@ -17,6 +17,11 @@
  *   start at 64, the middle of the range (nothing is sent at start-up), and
  *   are kept per side, so switching back continues from the value left
  *   there (not saved).
+ * - Relative output (settings, per encoder and side): instead of the value,
+ *   the detents turned in the last millisecond (limited to +-63) are sent
+ *   as binary offset (64 + n), two's complement (n & 0x7F) or sign and
+ *   magnitude (n, or 64 + |n| when turned down). The absolute value of that
+ *   side is left as it is.
  * - Upper: while an Upper key is held, the Upper CC (settings, default
  *   CC80, can be off) is 127; it is sent as 127 on the press and 0 on the
  *   release, on the same MIDI channel. A message that cannot be sent (MIDI
@@ -46,6 +51,7 @@
 #define MIDI_CC_STATUS 0xB0U /* | channel (settings) */
 #define CC_MAX         127
 #define CC_INITIAL     64U /* middle of 0..127 */
+#define REL_MAX        63  /* largest step of a relative value */
 #define STARTUP_MS     STICKS_CENTER_READY_MS /* fade in for half, fade out for half */
 
 static uint8_t side[ENCODER_COUNT];               /* SIDE_LEFT / 1 = right */
@@ -66,6 +72,21 @@ static bool startup_started;
 static uint8_t cc_number(uint32_t enc, uint32_t s)
 {
     return Settings_GetMidiCc((uint8_t) enc, (uint8_t) s);
+}
+
+/* Relative value of a step (SETTINGS_MIDI_REL_*), limited to +-REL_MAX. */
+static uint8_t relative_value(uint8_t mode, int32_t detents)
+{
+    int32_t const step = (detents > REL_MAX) ? REL_MAX : ((detents < -REL_MAX) ? -REL_MAX : detents);
+    switch (mode)
+    {
+        case SETTINGS_MIDI_REL_OFFSET:
+            return (uint8_t) (64 + step);
+        case SETTINGS_MIDI_REL_TWOS:
+            return (uint8_t) ((uint32_t) step & 0x7FU);
+        default: /* SETTINGS_MIDI_REL_SIGN */
+            return (step >= 0) ? (uint8_t) step : (uint8_t) (64 - step);
+    }
 }
 
 /* Upper CC: 127 when an Upper key is pressed, 0 when released (nothing while it is off). */
@@ -209,8 +230,18 @@ void EncoderMidi_Task(void)
             continue;
         }
 
-        uint32_t const s = side[n];
-        int32_t value    = (int32_t) cc_value[n][s] + detents;
+        uint32_t const s   = side[n];
+        uint8_t const mode = Settings_GetMidiMode((uint8_t) n, (uint8_t) s);
+        if (mode != SETTINGS_MIDI_ABSOLUTE)
+        {
+            if (USB_MidiSend((uint8_t) (MIDI_CC_STATUS | Settings_GetMidiChannel()), cc_number(n, s), relative_value(mode, detents)))
+            {
+                g_stkey.midi_sent++;
+            }
+            continue;
+        }
+
+        int32_t value = (int32_t) cc_value[n][s] + detents;
         if (value < 0)
         {
             value = 0;

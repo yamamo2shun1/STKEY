@@ -21,6 +21,7 @@ import {
   hexToRgb,
   inputReportBytes,
   UPPER_CC_OFF,
+  MIDI_MODES,
   MIDI_READ_REPORT,
   midiEqual,
   REPORT_SIZE,
@@ -197,6 +198,24 @@ test("0xFD carries the Upper CC at [11] when [12] = 0x01", () => {
   assert.deepEqual(decodeMidi(data), midi);
   data[12] = 0x00; // firmware 0.9.3
   assert.equal(decodeMidi(data).upper, undefined);
+  assert.equal(decodeMidi(data).mode, undefined);
+});
+
+test("0xFD carries the output modes at [13..20] when [21] = 0x01", () => {
+  const mode = [[0, 1], [2, 3], [1, 0], [3, 2]];
+  const midi = { channel: 3, cc: [[16, 20], [17, 21], [18, 22], [19, 23]], upper: 80, mode };
+  const write = encodeMidiWrite(midi);
+  assert.deepEqual(bytes(write, 22).slice(11), [80, 0x01, 0, 2, 1, 3, 1, 3, 0, 2, 0x01]);
+  // Without the Upper CC (never from the firmware, but kept safe): [12] = 0 keeps it
+  const noUpper = { channel: 3, cc: midi.cc, mode };
+  assert.deepEqual(bytes(encodeMidiWrite(noUpper), 22).slice(11, 13), [0, 0]);
+
+  const data = new Uint8Array(REPORT_SIZE);
+  data.set([0x00, 0xfd, ...write.slice(2, 22)]);
+  assert.deepEqual(decodeMidi(data), midi);
+  data[21] = 0x00; // firmware 0.9.4
+  assert.equal(decodeMidi(data).mode, undefined);
+  assert.equal(MIDI_MODES.length, 4);
 });
 
 test("31-byte input reports (Chrome on Android) get the report ID byte back in front", () => {

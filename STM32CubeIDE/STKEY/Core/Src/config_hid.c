@@ -64,7 +64,12 @@
  *   ENC1..4 left, [7..10] = ENC1..4 right (0 - 127), [11] = Upper CC
  *   (bits 0 - 6 = number, bit 7 = off) and [12] = 0x01 (= [11] is valid).
  *   A write without [12] = 0x01 keeps the Upper CC (firmware 0.9.3 has no
- *   [11] / [12] and answers 0 there). Takes effect at once; 0xF5 saves it.
+ *   [11] / [12] and answers 0 there). [13..16] = output mode of ENC1..4
+ *   left, [17..20] = ENC1..4 right (0 = absolute, 1 = relative binary
+ *   offset, 2 = relative two's complement, 3 = relative sign and magnitude)
+ *   and [21] = 0x01 (= [13..20] are valid); a write without it keeps the
+ *   modes (firmware 0.9.4 and earlier answer 0 there). Takes effect at
+ *   once; 0xF5 saves it.
  * - Unknown commands, bad rows and short reports are ignored.
  *
  * Runs in tud_task() (main loop context), like Keyboard_Task(): no locking
@@ -100,6 +105,7 @@
 #define MIDI_READ         0x00U
 #define MIDI_WRITE        0x01U
 #define MIDI_UPPER_VALID  0x01U /* [12] of 0xFD: [11] holds the Upper CC */
+#define MIDI_MODE_VALID   0x01U /* [21] of 0xFD: [13..20] hold the output modes */
 
 /* Same value and register as BOOT_REQUEST_MAGIC in STKEY_Boot/Core/Inc/boot_config.h */
 #define BOOT_REQUEST_MAGIC 0x32465542UL /* "BUF2" */
@@ -179,6 +185,16 @@ static void midi_command(const uint8_t* report)
         {
             Settings_SetUpperCc(report[11]);
         }
+        if (report[21] == MIDI_MODE_VALID)
+        {
+            for (uint8_t n = 0; n < SETTINGS_ENCODERS; n++)
+            {
+                for (uint8_t s = 0; s < SETTINGS_ENC_SIDES; s++)
+                {
+                    Settings_SetMidiMode(n, s, report[13U + (s * SETTINGS_ENCODERS) + n]);
+                }
+            }
+        }
     }
     else if (report[1] == MIDI_READ)
     {
@@ -194,6 +210,14 @@ static void midi_command(const uint8_t* report)
         }
         data[11] = Settings_GetUpperCc();
         data[12] = MIDI_UPPER_VALID;
+        for (uint8_t n = 0; n < SETTINGS_ENCODERS; n++)
+        {
+            for (uint8_t s = 0; s < SETTINGS_ENC_SIDES; s++)
+            {
+                data[13U + (s * SETTINGS_ENCODERS) + n] = Settings_GetMidiMode(n, s);
+            }
+        }
+        data[21] = MIDI_MODE_VALID;
         reply(data);
     }
 }

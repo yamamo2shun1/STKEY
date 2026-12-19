@@ -134,10 +134,20 @@ export interface MidiConfig {
   channel: number; // 0 - 15 (= MIDI channel 1 - 16)
   cc: number[][]; // [ENCODERS][ENC_SIDES], 0 - 127
   upper?: number; // Upper CC: bits 0 - 6 = number, UPPER_CC_OFF = not sent; missing on firmware 0.9.3
+  mode?: number[][]; // [ENCODERS][ENC_SIDES], MIDI_MODES index; missing on firmware 0.9.4 and earlier
 }
 
 export const UPPER_CC_OFF = 0x80;
 const MIDI_UPPER_VALID = 0x01; // [12] of 0xFD: [11] holds the Upper CC
+const MIDI_MODE_VALID = 0x01; // [21] of 0xFD: [13..20] hold the output modes
+
+/** Output mode of an encoder side: [label, what the encoder sends]. Index = value in 0xFD. */
+export const MIDI_MODES: readonly (readonly [string, string])[] = [
+  ["Absolute", "value 0 - 127"],
+  ["Relative 64", "binary offset: +1 = 65, -1 = 63"],
+  ["Relative 2's", "two's complement: +1 = 1, -1 = 127"],
+  ["Relative sign", "sign and magnitude: +1 = 1, -1 = 65"],
+];
 
 /** Reply to 0xFD 0x00. null if the reply is for another command. */
 export function decodeMidi(data: Uint8Array): MidiConfig | null {
@@ -146,6 +156,13 @@ export function decodeMidi(data: Uint8Array): MidiConfig | null {
     channel: data[2] & 0x0f,
     cc: Array.from({ length: ENCODERS }, (_, n) => Array.from({ length: ENC_SIDES }, (_, s) => data[3 + s * ENCODERS + n] & 0x7f)),
     ...(data[12] === MIDI_UPPER_VALID ? { upper: data[11] & (UPPER_CC_OFF | 0x7f) } : {}),
+    ...(data[21] === MIDI_MODE_VALID
+      ? {
+          mode: Array.from({ length: ENCODERS }, (_, n) =>
+            Array.from({ length: ENC_SIDES }, (_, s) => Math.min(data[13 + s * ENCODERS + n], MIDI_MODES.length - 1)),
+          ),
+        }
+      : {}),
   };
 }
 
@@ -153,6 +170,11 @@ export function encodeMidiWrite(midi: MidiConfig): Uint8Array {
   const bytes = [CMD_MIDI, 0x01, midi.channel & 0x0f];
   for (let s = 0; s < ENC_SIDES; s++) for (let n = 0; n < ENCODERS; n++) bytes.push(midi.cc[n][s] & 0x7f);
   if (midi.upper !== undefined) bytes.push(midi.upper & (UPPER_CC_OFF | 0x7f), MIDI_UPPER_VALID);
+  else if (midi.mode !== undefined) bytes.push(0, 0); // keep the Upper CC
+  if (midi.mode !== undefined) {
+    for (let s = 0; s < ENC_SIDES; s++) for (let n = 0; n < ENCODERS; n++) bytes.push(midi.mode[n][s]);
+    bytes.push(MIDI_MODE_VALID);
+  }
   return report(bytes);
 }
 
