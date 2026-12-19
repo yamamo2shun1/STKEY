@@ -28,6 +28,12 @@
  *   not ready) is tried again in the next millisecond.
  * - LED colour: "normal" LED colour of the current layout scaled by the
  *   LED intensity of that layout (settings.c, Confiseur led / intensity).
+ * - The LED of the selected side shows its output mode. Absolute: the
+ *   colour goes from the "shift" LED colour (STKEY has no shift layer; it
+ *   is the colour of value 0) to the normal colour at 127, in proportion to
+ *   the value. Relative: the normal colour, and each detent turns the LED
+ *   off for BLINK_OFF_MS; it is then on for at least BLINK_ON_MS before the
+ *   next blink, so turning on blinks at a steady rate (about 12 per second).
  * - All LEDs are off while the USB bus is suspended (suspend current).
  * - Start-up: all 8 LEDs fade in and out in the same colour (STARTUP_MS)
  *   while the sticks measure their rest position (sticks.c). The normal
@@ -53,6 +59,8 @@
 #define CC_INITIAL     64U /* middle of 0..127 */
 #define REL_MAX        63  /* largest step of a relative value */
 #define STARTUP_MS     STICKS_CENTER_READY_MS /* fade in for half, fade out for half */
+#define BLINK_OFF_MS   40U /* relative: LED off per blink */
+#define BLINK_ON_MS    40U /* relative: LED on at least this long between blinks */
 
 static uint8_t side[ENCODER_COUNT];               /* SIDE_LEFT / 1 = right */
 /* last value per side */
@@ -64,6 +72,10 @@ static uint8_t cc_value[ENCODER_COUNT][SIDES] = {
     {CC_INITIAL, CC_INITIAL},
 };
 static uint8_t prev_sw;
+/* Relative blink per encoder: a detent sets blink_pending; blink_off = in the off part since blink_ms. */
+static bool blink_pending[ENCODER_COUNT];
+static bool blink_off[ENCODER_COUNT];
+static uint32_t blink_ms[ENCODER_COUNT];
 static bool upper_sent; /* Upper state last sent as the Upper CC */
 static bool startup_done;
 static uint32_t startup_start_ms;
@@ -126,23 +138,43 @@ static void update_status(void)
     g_stkey.cc_value[1] = right;
 }
 
-/* Normal LED colour of the current layout scaled by its intensity and by
- * level (0..255). Black while the USB bus is suspended. */
-static void led_color(uint32_t level, uint8_t rgb[3])
+/* rgb scaled by the LED intensity of the current layout and by level
+ * (0..255). Black while the USB bus is suspended. */
+static void scale_color(uint32_t level, uint8_t rgb[3])
 {
-    rgb[0] = rgb[1] = rgb[2] = 0U;
     if (USB_Suspended())
     {
+        rgb[0] = rgb[1] = rgb[2] = 0U;
         return;
     }
 
-    uint8_t const layout    = Keyboard_GetLayout();
-    uint32_t const strength = Settings_GetIntensity(layout) * level;
-    Settings_GetLedColor(layout, SETTINGS_LED_NORMAL, rgb);
+    uint32_t const strength = Settings_GetIntensity(Keyboard_GetLayout()) * level;
     for (uint32_t i = 0; i < 3U; i++)
     {
         rgb[i] = (uint8_t) (((uint32_t) rgb[i] * strength + (255U * 255U / 2U)) / (255U * 255U));
     }
+}
+
+/* Normal LED colour of the current layout scaled by its intensity and by level (0..255). */
+static void led_color(uint32_t level, uint8_t rgb[3])
+{
+    Settings_GetLedColor(Keyboard_GetLayout(), SETTINGS_LED_NORMAL, rgb);
+    scale_color(level, rgb);
+}
+
+/* Absolute value 0..CC_MAX: from the shift LED colour (0) to the normal colour (CC_MAX), scaled by the intensity. */
+static void value_color(uint8_t value, uint8_t rgb[3])
+{
+    uint8_t low[3];
+    uint8_t const layout = Keyboard_GetLayout();
+    Settings_GetLedColor(layout, SETTINGS_LED_SHIFT, low);
+    Settings_GetLedColor(layout, SETTINGS_LED_NORMAL, rgb);
+    for (uint32_t i = 0; i < 3U; i++)
+    {
+        int32_t const diff = (int32_t) rgb[i] - (int32_t) low[i];
+        rgb[i]             = (uint8_t) ((int32_t) low[i] + ((diff * (int32_t) value) + ((diff >= 0) ? (CC_MAX / 2) : -(CC_MAX / 2))) / CC_MAX);
+    }
+    scale_color(255U, rgb);
 }
 
 /* Start-up fade. Returns true while it is running (all LEDs set here). */
@@ -179,17 +211,49 @@ static bool startup_leds(uint32_t now)
     return true;
 }
 
-static void update_leds(void)
+/* Relative: 255, or 0 while a blink is off. Starts a blink when one is pending and the LED has been on for BLINK_ON_MS. */
+static uint32_t relative_level(uint32_t n, uint32_t now)
 {
-    uint8_t rgb[3];
-    led_color(255U, rgb);
+    uint32_t const elapsed = now - blink_ms[n];
+    if (blink_off[n])
+    {
+        if (elapsed < BLINK_OFF_MS)
+        {
+            return 0U;
+        }
+        blink_off[n] = false;
+        blink_ms[n]  = now;
+        return 255U;
+    }
+    if (blink_pending[n] && (elapsed >= BLINK_ON_MS))
+    {
+        blink_pending[n] = false;
+        blink_off[n]     = true;
+        blink_ms[n]      = now;
+        return 0U;
+    }
+    return 255U;
+}
 
+static void update_leds(uint32_t now)
+{
     for (uint32_t n = 0; n < ENCODER_COUNT; n++)
     {
-        uint32_t const lit = 2U * n + side[n];
-        for (uint32_t s = 0; s < SIDES; s++)
+        uint32_t const s = side[n];
+        uint8_t rgb[3];
+        if (Settings_GetMidiMode((uint8_t) n, (uint8_t) s) == SETTINGS_MIDI_ABSOLUTE)
         {
-            uint32_t const index = 2U * n + s;
+            value_color(cc_value[n][s], rgb);
+        }
+        else
+        {
+            led_color(relative_level(n, now), rgb);
+        }
+
+        uint32_t const lit = 2U * n + s;
+        for (uint32_t k = 0; k < SIDES; k++)
+        {
+            uint32_t const index = 2U * n + k;
             if (index == lit)
             {
                 RgbLed_Set(index, rgb[0], rgb[1], rgb[2]);
@@ -222,6 +286,7 @@ void EncoderMidi_Task(void)
         if ((pressed & (1U << n)) != 0U)
         {
             side[n] ^= 1U;
+            blink_pending[n] = false; /* the blink belongs to the other side */
         }
 
         int32_t const detents = Encoder_TakeDetents(n);
@@ -234,6 +299,7 @@ void EncoderMidi_Task(void)
         uint8_t const mode = Settings_GetMidiMode((uint8_t) n, (uint8_t) s);
         if (mode != SETTINGS_MIDI_ABSOLUTE)
         {
+            blink_pending[n] = true;
             if (USB_MidiSend((uint8_t) (MIDI_CC_STATUS | Settings_GetMidiChannel()), cc_number(n, s), relative_value(mode, detents)))
             {
                 g_stkey.midi_sent++;
@@ -266,6 +332,6 @@ void EncoderMidi_Task(void)
     update_status();
     if (!startup_leds(now))
     {
-        update_leds();
+        update_leds(now);
     }
 }

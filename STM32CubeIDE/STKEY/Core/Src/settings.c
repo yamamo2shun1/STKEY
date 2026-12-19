@@ -126,7 +126,7 @@ _Static_assert(offsetof(SettingsRecord, crc) == (sizeof(SettingsRecord) - 4U), "
 static const uint8_t default_led[SETTINGS_LED_COLORS][3] = {
     {0xFF, 0xFF, 0xFF}, /* normal */
     {0x00, 0xFF, 0xFF}, /* upper */
-    {0xFF, 0x00, 0x8C}, /* shift */
+    {0x00, 0x40, 0xFF}, /* shift: on STKEY the colour of absolute value 0 (encoder_midi.c) */
 };
 /* clang-format on */
 

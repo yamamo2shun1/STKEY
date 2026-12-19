@@ -37,6 +37,7 @@ const STICK_NAMES = ["Left stick", "Right stick"];
 const DIR_NAMES = ["Up-left", "Up", "Up-right", "Left", "Center", "Right", "Down-left", "Down", "Down-right"];
 const STICK_CENTER = 4;
 const LED_NORMAL = 0;
+const LED_SHIFT = 2; // STKEY has no shift layer: with output modes, the colour of absolute value 0
 
 function entryAt(config: DeviceConfig, layout: number, layer: Layer, a: number, b: number): KeyEntry {
   const l = config[layout];
@@ -284,11 +285,16 @@ export function Configurator() {
   const renderLed = (config: DeviceConfig) => {
     const l = config[layout];
     const rgb = l.led[LED_NORMAL];
+    const modes = midiDraft?.mode !== undefined; // firmware that shows the output mode on the LEDs
     return (
       <section className="card" aria-labelledby="led-title">
         <p className="card-label">Layout {layout + 1}</p>
         <h2 id="led-title">Encoder LEDs</h2>
-        <p>The LED under each encoder shows which CC side is selected, in this colour and brightness.</p>
+        <p>
+          {modes
+            ? "The LED under each encoder shows which CC side is selected. A relative side is lit in the first colour and blinks at each step; an absolute side goes from the second colour (value 0) to the first (value 127)."
+            : "The LED under each encoder shows which CC side is selected, in this colour and brightness."}
+        </p>
         <div className="led-row">
           <input
             type="color"
@@ -296,6 +302,15 @@ export function Configurator() {
             value={rgbToHex(rgb)}
             onChange={(e) => update((c) => void (c[layout].led[LED_NORMAL] = hexToRgb(e.target.value)))}
           />
+          {modes && (
+            <input
+              type="color"
+              aria-label="LED colour at absolute value 0"
+              title="Absolute value 0"
+              value={rgbToHex(l.led[LED_SHIFT])}
+              onChange={(e) => update((c) => void (c[layout].led[LED_SHIFT] = hexToRgb(e.target.value)))}
+            />
+          )}
           <input
             type="range"
             aria-label="LED brightness"
