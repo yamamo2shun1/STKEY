@@ -24,7 +24,7 @@ upper / shift の LED の色はファームウェアで使っていないので�
 
 ## 使い方
 
-1. Chrome か Edge（デスクトップ）でページを開く。WebHID は https か localhost でだけ使える。
+1. デスクトップの Chrome か Edge、または Android の Chrome でページを開く。WebHID は https か localhost でだけ使える。
 2. 「Connect」を押して STKEY を選ぶ。一度許可すると、次からはつないだときに自動でつながる。
 3. キーを選んで右の欄で変え、「Write & save」を押す。
 
