@@ -57,7 +57,7 @@ GitHub Releases でリリースを公開したときにも動く。紹介ペー�
 |---|---|
 | `app/hid/protocol.ts` | 設定用 HID のレポートの組み立てと読み取り（`../STM32CubeIDE/STKEY/Core/Src/config_hid.c` と同じ仕様） |
 | `app/hid/keycodes.ts` | キーコードの一覧（名前は Confiseur の TOML と同じ、値はファームウェアの `keymap.h` と同じ） |
-| `app/hid/transport.ts` | WebHID で 1 つずつ要求を送り、返事を待つ |
+| `app/hid/transport.ts` | WebHID で 1 つずつ要求を送り、返事を待つ。Android の Chrome は、レポート ID のない STKEY の返事でも先頭の 1 バイトを `reportId` に回し、残りの 31 バイトだけを渡すので、その 1 バイトを先頭に戻して 32 バイトにする（`protocol.ts` の `inputReportBytes`） |
 | `app/hid/use-stkey.ts` | 接続・読み込み・書き込みの状態を持つ React フック |
 | `app/layout.tsx` | 全ページ共通のフォント（Inter、Space Grotesk、JetBrains Mono。`next/font` でビルド時に取り込む）とメタデータ（Discord や X にリンクを貼ったときのカードの OGP / Twitter のタグを含む） |
 | `app/opengraph-image.jpg`、`app/twitter-image.jpg` | リンクを貼ったときのカードの写真（1200 × 630）。同じ名前の `.alt.txt` はその説明文。Configurator のページは `app/configurator/page.tsx` でこの写真を指している |

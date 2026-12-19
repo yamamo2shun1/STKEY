@@ -7,6 +7,19 @@ export const STKEY_PRODUCT_ID = 0x0005;
 export const CONFIG_USAGE_PAGE = 0xff00;
 export const REPORT_SIZE = 32;
 
+/**
+ * Input report as STKEY sent it. STKEY has no report IDs, but Chrome on Android hands over the
+ * first byte as the report ID and leaves 31 bytes in data: put that byte back in front.
+ * Other platforms give the whole 32 bytes and report ID 0, which are kept as they are.
+ */
+export function inputReportBytes(data: Uint8Array, reportId: number): Uint8Array {
+  if (data.length !== REPORT_SIZE - 1) return data;
+  const full = new Uint8Array(REPORT_SIZE);
+  full[0] = reportId;
+  full.set(data, 1);
+  return full;
+}
+
 export const ROWS = 4;
 export const COLS = 10;
 export const STICKS = 2;

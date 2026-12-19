@@ -29,6 +29,7 @@ import {
   decodeSticks,
   decodeDeviceInfo,
   decodeMidi,
+  inputReportBytes,
   encodeMidiWrite,
   MIDI_READ_REPORT,
   STICKS_REPORT,
@@ -88,7 +89,7 @@ export class StkeyTransport {
   }
 
   private onInputReport(event: HIDInputReportEvent): void {
-    const data = new Uint8Array(event.data.buffer, event.data.byteOffset, event.data.byteLength);
+    const data = inputReportBytes(new Uint8Array(event.data.buffer, event.data.byteOffset, event.data.byteLength), event.reportId);
     const pending = this.pending;
     if (!pending || !pending.accept(data)) return;
     clearTimeout(pending.timer);

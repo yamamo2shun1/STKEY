@@ -19,6 +19,7 @@ import {
   FACTORY_RESET_REPORT,
   hasSwitch,
   hexToRgb,
+  inputReportBytes,
   MIDI_READ_REPORT,
   midiEqual,
   REPORT_SIZE,
@@ -180,4 +181,22 @@ test("0xFD reads and writes the encoder MIDI settings", () => {
   assert.ok(!midiEqual(midi, { ...midi, channel: 0 }));
   data[1] = 0xfc;
   assert.equal(decodeMidi(data), null);
+});
+
+test("31-byte input reports (Chrome on Android) get the report ID byte back in front", () => {
+  const sent = new Uint8Array(REPORT_SIZE);
+  sent.set([0x14, 0x00, 0x1a, 0x00, 0x08, 0x00]);
+  // Chrome on Android: first byte as reportId, the rest in data
+  const rebuilt = inputReportBytes(sent.slice(1), sent[0]);
+  assert.deepEqual(Array.from(rebuilt), Array.from(sent));
+  assert.deepEqual(decodeKeys(rebuilt, 3), [
+    { code: 0x14, mods: 0 },
+    { code: 0x1a, mods: 0 },
+    { code: 0x08, mods: 0 },
+  ]);
+  const status = new Uint8Array(REPORT_SIZE);
+  status.set([0x00, 0xf5, 0x01]);
+  assert.equal(decodeStatus(inputReportBytes(status.slice(1), 0), 0xf5), true);
+  // Desktop: 32 bytes with report ID 0, unchanged
+  assert.equal(inputReportBytes(sent, 0), sent);
 });
