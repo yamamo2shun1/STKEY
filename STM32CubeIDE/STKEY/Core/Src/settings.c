@@ -24,7 +24,7 @@
  *   Its records have the same size as version 2 (the byte takes one byte of
  *   the padding), so both are read from the same slots: a version 2 record
  *   is loaded with the default Upper CC, and the next save is version 3.
- * - Version 4 adds the encoder output modes (two bytes, 2 bits per encoder
+ * - Version 4 (firmware 0.9.5) adds the encoder output modes (two bytes, 2 bits per encoder
  *   and side) after the Upper CC, again in the padding: records keep the
  *   448-byte slots. Version 2 and 3 records are loaded with the defaults for
  *   what they lack (absolute output), and the next save is version 4.
