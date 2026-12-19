@@ -20,6 +20,7 @@ import {
   hasSwitch,
   hexToRgb,
   inputReportBytes,
+  UPPER_CC_OFF,
   MIDI_READ_REPORT,
   midiEqual,
   REPORT_SIZE,
@@ -124,7 +125,7 @@ test("0xFB reads the sticks: int16 x / y, direction, raw values, encoders", () =
   view.setInt16(11, -2000, true);
   data[13] = 7;
   [2048, 2050, 4095, 0].forEach((v, i) => view.setUint16(14 + 2 * i, v, true));
-  data.set([0x05, 3, 0xff, 0, 128], 22);
+  data.set([0x05, 3, 0xff, 0, 128, 0x01], 22);
   assert.deepEqual(decodeSticks(data), {
     centered: true,
     layout: 1,
@@ -135,6 +136,7 @@ test("0xFB reads the sticks: int16 x / y, direction, raw values, encoders", () =
     raw: [2048, 2050, 4095, 0],
     encoderSides: 0x05,
     encoderPositions: [3, 0xff, 0, 128],
+    upperHeld: true,
   });
   data[1] = 0xf5;
   assert.equal(decodeSticks(data), null);
@@ -179,8 +181,22 @@ test("0xFD reads and writes the encoder MIDI settings", () => {
   assert.deepEqual(decodeMidi(data), midi);
   assert.ok(midiEqual(decodeMidi(data), midi));
   assert.ok(!midiEqual(midi, { ...midi, channel: 0 }));
+  assert.equal(bytes(write, 13)[11], 0x00); // no Upper CC: firmware 0.9.3 keeps its own
   data[1] = 0xfc;
   assert.equal(decodeMidi(data), null);
+});
+
+test("0xFD carries the Upper CC at [11] when [12] = 0x01", () => {
+  const midi = { channel: 0, cc: [[16, 20], [17, 21], [18, 22], [19, 23]], upper: 80 };
+  const write = encodeMidiWrite(midi);
+  assert.deepEqual(bytes(write, 13).slice(11), [80, 0x01]);
+  assert.deepEqual(bytes(encodeMidiWrite({ ...midi, upper: 80 | UPPER_CC_OFF }), 13).slice(11), [0xd0, 0x01]);
+
+  const data = new Uint8Array(REPORT_SIZE);
+  data.set([0x00, 0xfd, ...write.slice(2, 13)]);
+  assert.deepEqual(decodeMidi(data), midi);
+  data[12] = 0x00; // firmware 0.9.3
+  assert.equal(decodeMidi(data).upper, undefined);
 });
 
 test("31-byte input reports (Chrome on Android) get the report ID byte back in front", () => {

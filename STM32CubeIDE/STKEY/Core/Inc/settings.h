@@ -28,6 +28,11 @@ extern "C"
 #define SETTINGS_ENCODERS   4U
 #define SETTINGS_ENC_SIDES  2U /* 0 = left, 1 = right */
 
+/* Upper CC (encoder_midi.c): 127 while an Upper key is held, 0 when released, on the MIDI channel above.
+ * Bits 0 - 6 = CC number; SETTINGS_UPPER_CC_OFF set = not sent (the number is kept). */
+#define SETTINGS_UPPER_CC_OFF     0x80U
+#define SETTINGS_UPPER_CC_DEFAULT 80U /* General Purpose Controller 5 (on / off switch) */
+
     /* Load the newest valid record from Flash into the keymaps / layout / LED values / MIDI (defaults if none). */
     void Settings_Init(void);
 
@@ -51,6 +56,8 @@ extern "C"
     void Settings_SetMidiChannel(uint8_t channel);
     uint8_t Settings_GetMidiCc(uint8_t encoder, uint8_t side);
     void Settings_SetMidiCc(uint8_t encoder, uint8_t side, uint8_t cc);
+    uint8_t Settings_GetUpperCc(void);
+    void Settings_SetUpperCc(uint8_t value);
 
 #ifdef __cplusplus
 }

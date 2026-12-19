@@ -10,6 +10,7 @@ import {
   ENCODERS,
   formatVersion,
   midiEqual,
+  UPPER_CC_OFF,
   hasSwitch,
   resetReason,
   hexToRgb,
@@ -46,7 +47,7 @@ function sameEntry(a: KeyEntry, b: KeyEntry): boolean {
 }
 
 function cloneMidi(midi: MidiConfig): MidiConfig {
-  return { channel: midi.channel, cc: midi.cc.map((row) => [...row]) };
+  return { ...midi, cc: midi.cc.map((row) => [...row]) };
 }
 
 export function Configurator() {
@@ -73,6 +74,7 @@ export function Configurator() {
   // Encoders turned on STKEY: the input test reads them with the sticks (0xFB) and the CC field
   // of the turned encoder and its selected side lights up for a moment.
   const [encoderSides, setEncoderSides] = useState(0);
+  const [upperHeld, setUpperHeld] = useState(false);
   const [turned, setTurned] = useState<{ enc: number; side: number; at: number } | null>(null);
   const lastEncoders = useRef<{ positions: number[]; at: number } | null>(null);
   const deviceReadSticks = stkey.readSticks;
@@ -82,6 +84,7 @@ export function Configurator() {
     const last = lastEncoders.current;
     lastEncoders.current = { positions: reading.encoderPositions, at: now };
     setEncoderSides(reading.encoderSides);
+    setUpperHeld(reading.upperHeld);
     // Compare only with a recent reading, so a reconnect or a pause (saving) does not light a field.
     if (last && now - last.at < 1000) {
       const enc = reading.encoderPositions.findIndex((p, n) => p !== last.positions[n]);
@@ -310,6 +313,9 @@ export function Configurator() {
     const midi = midiDraft;
     const used = new Map<number, number>();
     if (midi) for (const row of midi.cc) for (const cc of row) used.set(cc, (used.get(cc) ?? 0) + 1);
+    const upperOn = midi?.upper !== undefined && (midi.upper & UPPER_CC_OFF) === 0;
+    const upperCc = (midi?.upper ?? 0) & 0x7f;
+    if (upperOn) used.set(upperCc, (used.get(upperCc) ?? 0) + 1);
     const duplicated = [...used].filter(([, count]) => count > 1).map(([cc]) => cc);
     return (
       <section className="card midi-card" aria-labelledby="midi-title">
@@ -321,7 +327,8 @@ export function Configurator() {
           <>
             <p>
               Each encoder sends Control Change on the side selected by pushing it. The channel is the same for all encoders. Turn an
-              encoder on STKEY to see its field light up.
+              encoder on STKEY to see its field light up.{" "}
+              {midi.upper !== undefined && "Upper sends its CC as 127 while held and 0 when released, on the same channel."}
             </p>
             <div className="midi-grid">
               <div className="field midi-channel">
@@ -371,6 +378,40 @@ export function Configurator() {
                       ))}
                     </tr>
                   ))}
+                  {midi.upper !== undefined && (
+                    <tr>
+                      <th scope="row">Upper</th>
+                      <td>
+                        <input
+                          type="number"
+                          min={0}
+                          max={127}
+                          aria-label="Upper CC number"
+                          disabled={!upperOn}
+                          aria-invalid={(upperOn && duplicated.includes(upperCc)) || undefined}
+                          data-turned={(upperOn && upperHeld) || undefined}
+                          value={upperCc}
+                          onChange={(e) => {
+                            const value = e.target.valueAsNumber;
+                            if (Number.isNaN(value)) return;
+                            updateMidi((m) => void (m.upper = Math.min(127, Math.max(0, Math.round(value)))));
+                          }}
+                        />
+                      </td>
+                      <td>
+                        <label className="midi-switch">
+                          <input
+                            type="checkbox"
+                            checked={upperOn}
+                            onChange={(e) =>
+                              updateMidi((m) => void (m.upper = e.target.checked ? upperCc : upperCc | UPPER_CC_OFF))
+                            }
+                          />
+                          Send
+                        </label>
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>

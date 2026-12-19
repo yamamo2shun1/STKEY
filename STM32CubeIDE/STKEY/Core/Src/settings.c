@@ -20,6 +20,10 @@
  *   record (440 bytes per slot) is loaded, with the MIDI defaults. Whenever
  *   the area holds no version 2 record but is not empty, the first save
  *   erases it before writing, so version 1 and 2 records are never mixed.
+ * - Version 3 (firmware 0.9.4) adds the Upper CC (one byte) after the encoder CC numbers.
+ *   Its records have the same size as version 2 (the byte takes one byte of
+ *   the padding), so both are read from the same slots: a version 2 record
+ *   is loaded with the default Upper CC, and the next save is version 3.
  *
  * In dual-bank mode (FLASH_OPTR.DBANK = 1, 2KB pages) the area is in bank 2
  * while the code runs from bank 1, so the CPU keeps running during an
@@ -38,7 +42,8 @@
 #define SETTINGS_BASE         0x0807B000UL
 #define SETTINGS_SIZE         0x4000UL /* 16KB */
 #define SETTINGS_MAGIC        0x31534B53UL /* "SKS1" */
-#define SETTINGS_VERSION      2U
+#define SETTINGS_VERSION      3U
+#define SETTINGS_VERSION_V2   2U
 #define SETTINGS_VERSION_V1   1U
 #define ERASED_WORD           0xFFFFFFFFUL
 
@@ -69,6 +74,7 @@ typedef struct
     uint8_t led[KEYMAP_LAYOUTS][SETTINGS_LED_COLORS][3];
     uint8_t midi_channel;                                    /* 0 - 15 */
     uint8_t midi_cc[SETTINGS_ENCODERS][SETTINGS_ENC_SIDES]; /* 0 - 127 */
+    uint8_t upper_cc;                                        /* version 3: CC number, + SETTINGS_UPPER_CC_OFF */
 } SettingsData;
 
 _Static_assert(offsetof(SettingsData, midi_channel) == sizeof(SettingsDataV1), "version 2 starts with the version 1 data");
@@ -104,6 +110,7 @@ typedef struct
 _Static_assert(offsetof(SettingsRecord, data) == RECORD_HEADER_SIZE, "record header");
 _Static_assert(sizeof(SettingsRecordV1) == 440U, "version 1 records as written by firmware 0.9.0 - 0.9.2");
 _Static_assert((sizeof(SettingsRecord) % 8U) == 0U, "records are programmed in double words");
+_Static_assert(sizeof(SettingsRecord) == 448U, "version 2 and 3 records share the slots");
 _Static_assert(offsetof(SettingsRecord, crc) == (sizeof(SettingsRecord) - 4U), "CRC is the last word");
 
 #define SETTINGS_SLOTS    (SETTINGS_SIZE / sizeof(SettingsRecord))
@@ -121,6 +128,7 @@ static uint8_t led_color[KEYMAP_LAYOUTS][SETTINGS_LED_COLORS][3];
 static uint8_t led_intensity[KEYMAP_LAYOUTS];
 static uint8_t midi_channel;
 static uint8_t midi_cc[SETTINGS_ENCODERS][SETTINGS_ENC_SIDES];
+static uint8_t upper_cc;
 static SettingsData saved; /* contents of the last valid record (or the defaults) */
 static uint32_t last_seq;
 static bool erase_before_save; /* the area holds other records (version 1 or broken ones) */
@@ -224,10 +232,12 @@ static const SettingsRecord* slot_record(uint32_t slot)
     return (const SettingsRecord*) (SETTINGS_BASE + (slot * sizeof(SettingsRecord)));
 }
 
+/* Version 2 data ends before upper_cc. */
 static bool record_valid(const SettingsRecord* record)
 {
-    return (record->magic == SETTINGS_MAGIC) && (record->version == SETTINGS_VERSION) && (record->size == sizeof(SettingsData)) &&
-           (record->crc == crc32(record, offsetof(SettingsRecord, crc)));
+    bool const v3 = (record->version == SETTINGS_VERSION) && (record->size == sizeof(SettingsData));
+    bool const v2 = (record->version == SETTINGS_VERSION_V2) && (record->size == offsetof(SettingsData, upper_cc));
+    return (record->magic == SETTINGS_MAGIC) && (v3 || v2) && (record->crc == crc32(record, offsetof(SettingsRecord, crc)));
 }
 
 static bool slot_erased(uint32_t slot)
@@ -341,6 +351,7 @@ static void gather(SettingsData* data)
     memcpy(data->led, led_color, sizeof(data->led));
     data->midi_channel = midi_channel;
     memcpy(data->midi_cc, midi_cc, sizeof(data->midi_cc));
+    data->upper_cc = upper_cc;
 }
 
 static void apply(const SettingsData* data)
@@ -359,6 +370,7 @@ static void apply(const SettingsData* data)
             midi_cc[n][s] = data->midi_cc[n][s] & 0x7FU;
         }
     }
+    upper_cc = data->upper_cc;
 }
 
 static void load_defaults(void)
@@ -376,6 +388,7 @@ static void load_defaults(void)
         midi_cc[n][0] = (uint8_t) (16U + n); /* left:  CC16 - 19 */
         midi_cc[n][1] = (uint8_t) (20U + n); /* right: CC20 - 23 */
     }
+    upper_cc = SETTINGS_UPPER_CC_DEFAULT;
 }
 
 /*--------------------------------------------------------------------
@@ -387,7 +400,16 @@ void Settings_Init(void)
     const SettingsRecord* const record = find_last(&next);
 
     load_defaults();
-    if (record != NULL)
+    if ((record != NULL) && (record->version == SETTINGS_VERSION_V2))
+    {
+        SettingsData data;
+        gather(&data); /* defaults, for the Upper CC */
+        memcpy(&data, &record->data, offsetof(SettingsData, upper_cc));
+        apply(&data);
+        last_seq                = record->seq;
+        g_stkey.settings_source = 1U;
+    }
+    else if (record != NULL)
     {
         apply(&record->data);
         last_seq                = record->seq;
@@ -489,4 +511,14 @@ void Settings_SetMidiCc(uint8_t encoder, uint8_t side, uint8_t cc)
     {
         midi_cc[encoder][side] = cc & 0x7FU;
     }
+}
+
+uint8_t Settings_GetUpperCc(void)
+{
+    return upper_cc;
+}
+
+void Settings_SetUpperCc(uint8_t value)
+{
+    upper_cc = value & (SETTINGS_UPPER_CC_OFF | 0x7FU);
 }

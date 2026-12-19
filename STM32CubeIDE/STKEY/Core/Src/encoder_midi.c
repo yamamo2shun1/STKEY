@@ -17,6 +17,10 @@
  *   start at 64, the middle of the range (nothing is sent at start-up), and
  *   are kept per side, so switching back continues from the value left
  *   there (not saved).
+ * - Upper: while an Upper key is held, the Upper CC (settings, default
+ *   CC80, can be off) is 127; it is sent as 127 on the press and 0 on the
+ *   release, on the same MIDI channel. A message that cannot be sent (MIDI
+ *   not ready) is tried again in the next millisecond.
  * - LED colour: "normal" LED colour of the current layout scaled by the
  *   LED intensity of that layout (settings.c, Confiseur led / intensity).
  * - All LEDs are off while the USB bus is suspended (suspend current).
@@ -54,6 +58,7 @@ static uint8_t cc_value[ENCODER_COUNT][SIDES] = {
     {CC_INITIAL, CC_INITIAL},
 };
 static uint8_t prev_sw;
+static bool upper_sent; /* Upper state last sent as the Upper CC */
 static bool startup_done;
 static uint32_t startup_start_ms;
 static bool startup_started;
@@ -61,6 +66,27 @@ static bool startup_started;
 static uint8_t cc_number(uint32_t enc, uint32_t s)
 {
     return Settings_GetMidiCc((uint8_t) enc, (uint8_t) s);
+}
+
+/* Upper CC: 127 when an Upper key is pressed, 0 when released (nothing while it is off). */
+static void send_upper(void)
+{
+    bool const held = Keyboard_UpperHeld();
+    if (held == upper_sent)
+    {
+        return;
+    }
+    uint8_t const setting = Settings_GetUpperCc();
+    if ((setting & SETTINGS_UPPER_CC_OFF) != 0U)
+    {
+        upper_sent = held;
+        return;
+    }
+    if (USB_MidiSend((uint8_t) (MIDI_CC_STATUS | Settings_GetMidiChannel()), (uint8_t) (setting & 0x7FU), held ? (uint8_t) CC_MAX : 0U))
+    {
+        upper_sent = held;
+        g_stkey.midi_sent++;
+    }
 }
 
 static void update_status(void)
@@ -205,6 +231,7 @@ void EncoderMidi_Task(void)
         }
     }
 
+    send_upper();
     update_status();
     if (!startup_leds(now))
     {

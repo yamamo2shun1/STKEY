@@ -133,7 +133,11 @@ export const ENC_SIDES = 2; // 0 = left, 1 = right
 export interface MidiConfig {
   channel: number; // 0 - 15 (= MIDI channel 1 - 16)
   cc: number[][]; // [ENCODERS][ENC_SIDES], 0 - 127
+  upper?: number; // Upper CC: bits 0 - 6 = number, UPPER_CC_OFF = not sent; missing on firmware 0.9.3
 }
+
+export const UPPER_CC_OFF = 0x80;
+const MIDI_UPPER_VALID = 0x01; // [12] of 0xFD: [11] holds the Upper CC
 
 /** Reply to 0xFD 0x00. null if the reply is for another command. */
 export function decodeMidi(data: Uint8Array): MidiConfig | null {
@@ -141,12 +145,14 @@ export function decodeMidi(data: Uint8Array): MidiConfig | null {
   return {
     channel: data[2] & 0x0f,
     cc: Array.from({ length: ENCODERS }, (_, n) => Array.from({ length: ENC_SIDES }, (_, s) => data[3 + s * ENCODERS + n] & 0x7f)),
+    ...(data[12] === MIDI_UPPER_VALID ? { upper: data[11] & (UPPER_CC_OFF | 0x7f) } : {}),
   };
 }
 
 export function encodeMidiWrite(midi: MidiConfig): Uint8Array {
   const bytes = [CMD_MIDI, 0x01, midi.channel & 0x0f];
   for (let s = 0; s < ENC_SIDES; s++) for (let n = 0; n < ENCODERS; n++) bytes.push(midi.cc[n][s] & 0x7f);
+  if (midi.upper !== undefined) bytes.push(midi.upper & (UPPER_CC_OFF | 0x7f), MIDI_UPPER_VALID);
   return report(bytes);
 }
 
@@ -239,6 +245,7 @@ export interface SticksReading {
   raw: number[]; // J1 X, J1 Y, J2 X, J2 Y (0 - 4095)
   encoderSides: number; // bit n = ENC(n+1) on its right side (0 from firmware 0.9.2 and earlier)
   encoderPositions: number[]; // low byte of the detents since start-up per encoder (changes when turned; 0 from 0.9.2 and earlier)
+  upperHeld: boolean; // an Upper key is held (false from 0.9.3 and earlier)
 }
 
 /** Reply to 0xFB. null if the reply is for another command. */
@@ -257,6 +264,7 @@ export function decodeSticks(data: Uint8Array): SticksReading | null {
     raw: [0, 1, 2, 3].map((i) => view.getUint16(14 + 2 * i, true)),
     encoderSides: data[22] ?? 0,
     encoderPositions: Array.from({ length: ENCODERS }, (_, n) => data[23 + n] ?? 0),
+    upperHeld: ((data[27] ?? 0) & 0x01) !== 0,
   };
 }
 

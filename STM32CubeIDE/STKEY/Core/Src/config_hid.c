@@ -53,6 +53,7 @@
  *   side (g_stkey.enc_side), [23..26] = low byte of g_enc.position of
  *   ENC1..4 (detents since start-up, wraps; the configurator shows which
  *   encoder was turned). Firmware 0.9.2 and earlier send 0 in [22..26].
+ *   [27] bit0 = an Upper key is held (0 from firmware 0.9.3 and earlier).
  * - 0xFC (STKEY only): [2..3] = STKEY_FW_BCD, little endian (0x0091 = 0.9.1,
  *   the USB bcdDevice), [4] = g_stkey.reset_flags (STKEY_RESET_*, why the
  *   MCU last restarted), [5..8] = g_stkey.boot_count (uint32 little endian,
@@ -60,8 +61,10 @@
  * - 0xFD (STKEY only): MIDI channel and Control Change numbers of the
  *   encoders (the same for both layouts). Payload of the write and of the
  *   read reply: [2] = channel 0 - 15 (= 1 - 16), [3..6] = CC numbers of
- *   ENC1..4 left, [7..10] = ENC1..4 right (0 - 127). Takes effect at once;
- *   0xF5 saves it.
+ *   ENC1..4 left, [7..10] = ENC1..4 right (0 - 127), [11] = Upper CC
+ *   (bits 0 - 6 = number, bit 7 = off) and [12] = 0x01 (= [11] is valid).
+ *   A write without [12] = 0x01 keeps the Upper CC (firmware 0.9.3 has no
+ *   [11] / [12] and answers 0 there). Takes effect at once; 0xF5 saves it.
  * - Unknown commands, bad rows and short reports are ignored.
  *
  * Runs in tud_task() (main loop context), like Keyboard_Task(): no locking
@@ -96,6 +99,7 @@
 
 #define MIDI_READ         0x00U
 #define MIDI_WRITE        0x01U
+#define MIDI_UPPER_VALID  0x01U /* [12] of 0xFD: [11] holds the Upper CC */
 
 /* Same value and register as BOOT_REQUEST_MAGIC in STKEY_Boot/Core/Inc/boot_config.h */
 #define BOOT_REQUEST_MAGIC 0x32465542UL /* "BUF2" */
@@ -154,6 +158,7 @@ static void reply_sticks(void)
     {
         data[23U + n] = (uint8_t) g_enc.position[n];
     }
+    data[27] = Keyboard_UpperHeld() ? 0x01U : 0x00U;
     reply(data);
 }
 
@@ -170,6 +175,10 @@ static void midi_command(const uint8_t* report)
                 Settings_SetMidiCc(n, s, report[3U + (s * SETTINGS_ENCODERS) + n]);
             }
         }
+        if (report[12] == MIDI_UPPER_VALID)
+        {
+            Settings_SetUpperCc(report[11]);
+        }
     }
     else if (report[1] == MIDI_READ)
     {
@@ -183,6 +192,8 @@ static void midi_command(const uint8_t* report)
                 data[3U + (s * SETTINGS_ENCODERS) + n] = Settings_GetMidiCc(n, s);
             }
         }
+        data[11] = Settings_GetUpperCc();
+        data[12] = MIDI_UPPER_VALID;
         reply(data);
     }
 }

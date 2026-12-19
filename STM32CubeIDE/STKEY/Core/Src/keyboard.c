@@ -295,3 +295,8 @@ void Keyboard_RequestReset(void)
     reset_pending = true;
     reset_ms      = HAL_GetTick();
 }
+
+bool Keyboard_UpperHeld(void)
+{
+    return upper_holders > 0U;
+}

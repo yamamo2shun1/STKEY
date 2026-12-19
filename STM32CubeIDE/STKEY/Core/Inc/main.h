@@ -26,8 +26,8 @@ extern "C"
 #define USER_SW_Pin        GPIO_PIN_10
 #define USER_SW_GPIO_Port  GPIOB
 
-/* Firmware version, BCD (USB bcdDevice): 0x0093 = 0.9.3 */
-#define STKEY_FW_BCD       0x0093U
+/* Firmware version, BCD (USB bcdDevice): 0x0094 = 0.9.4 */
+#define STKEY_FW_BCD       0x0094U
 
 /* HSE: X1 SG-310SCF (24MHz oscillator) -> R26 -> PF0, used in bypass mode */
 #define HSE_EXPECTED_HZ    24000000UL
