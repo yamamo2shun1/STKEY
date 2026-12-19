@@ -292,23 +292,37 @@ export function Configurator() {
         <h2 id="led-title">Encoder LEDs</h2>
         <p>
           {modes
-            ? "The LED under each encoder shows which CC side is selected. A relative side is lit in the first colour and blinks at each step; an absolute side goes from the second colour (value 0) to the first (value 127)."
+            ? "The LED under each encoder shows which CC side is selected. An absolute side goes from the left colour (value 0) to the right colour (value 127); a relative side is lit in the right colour and blinks at each step."
             : "The LED under each encoder shows which CC side is selected, in this colour and brightness."}
         </p>
         <div className="led-row">
-          <input
-            type="color"
-            aria-label="LED colour"
-            value={rgbToHex(rgb)}
-            onChange={(e) => update((c) => void (c[layout].led[LED_NORMAL] = hexToRgb(e.target.value)))}
-          />
-          {modes && (
+          {modes ? (
+            <>
+              <label className="led-swatch">
+                <input
+                  type="color"
+                  aria-label="LED colour at absolute value 0"
+                  value={rgbToHex(l.led[LED_SHIFT])}
+                  onChange={(e) => update((c) => void (c[layout].led[LED_SHIFT] = hexToRgb(e.target.value)))}
+                />
+                <span>Value 0</span>
+              </label>
+              <label className="led-swatch">
+                <input
+                  type="color"
+                  aria-label="LED colour at absolute value 127 and for relative"
+                  value={rgbToHex(rgb)}
+                  onChange={(e) => update((c) => void (c[layout].led[LED_NORMAL] = hexToRgb(e.target.value)))}
+                />
+                <span>127 / Relative</span>
+              </label>
+            </>
+          ) : (
             <input
               type="color"
-              aria-label="LED colour at absolute value 0"
-              title="Absolute value 0"
-              value={rgbToHex(l.led[LED_SHIFT])}
-              onChange={(e) => update((c) => void (c[layout].led[LED_SHIFT] = hexToRgb(e.target.value)))}
+              aria-label="LED colour"
+              value={rgbToHex(rgb)}
+              onChange={(e) => update((c) => void (c[layout].led[LED_NORMAL] = hexToRgb(e.target.value)))}
             />
           )}
           <input

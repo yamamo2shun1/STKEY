@@ -106,6 +106,7 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .led-row { display: flex; align-items: center; gap: 14px; margin-top: 14px; }
 .led-row input[type="color"] { width: 48px; height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: none; }
 .led-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+.led-swatch { display: flex; flex-direction: column; align-items: center; gap: 5px; color: var(--muted); font: 600 10px/1 var(--mono); letter-spacing: .04em; white-space: nowrap; }
 .led-value { min-width: 48px; text-align: right; font: 600 12px/1 var(--mono); }
 .midi-card { grid-column: 1 / -1; }
 .midi-grid { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 14px; }
