@@ -17,6 +17,7 @@ import {
   encodeMidiWrite,
   encodeRead,
   FACTORY_RESET_REPORT,
+  hasStickUpper,
   hasSwitch,
   hexToRgb,
   inputReportBytes,
@@ -32,6 +33,7 @@ import {
   SEL_LED,
   SEL_NORMAL,
   SEL_STICK,
+  SEL_STICK_UPPER,
   SEL_UPPER,
   STICKS_REPORT,
   UF2_MODE_REPORT,
@@ -47,6 +49,36 @@ test("reads use the Confiseur selectors (layout 2 adds 0x08, read adds 0x10)", (
   assert.deepEqual(bytes(encodeRead(SEL_LED, 1, 2), 2), [0xf2, 0x1c]);
   assert.deepEqual(bytes(encodeRead(SEL_INTENSITY, 1, 0), 2), [0xf0, 0x1d]);
   assert.equal(encodeRead(SEL_NORMAL, 0, 0).length, REPORT_SIZE);
+});
+
+test("upper layer of the sticks: selector 0x06, only from firmware 0.9.6", () => {
+  assert.deepEqual(bytes(encodeRead(SEL_STICK_UPPER, 0, 0), 2), [0xf0, 0x16]);
+  assert.deepEqual(bytes(encodeRead(SEL_STICK_UPPER, 1, 1), 2), [0xf1, 0x1e]);
+  const info = (version) => ({ version, resetFlags: 0, bootCount: 1 });
+  assert.equal(hasStickUpper(null), false);
+  assert.equal(hasStickUpper(info(0x0095)), false);
+  assert.equal(hasStickUpper(info(0x0096)), true);
+  assert.equal(hasStickUpper(info(0x0100)), true);
+
+  const keys = (rows, cols, code) => Array.from({ length: rows }, () => Array.from({ length: cols }, () => ({ code, mods: 0 })));
+  const layout = {
+    normal: keys(4, 10, 4),
+    upper: keys(4, 10, 5),
+    stick: keys(2, 9, 6),
+    led: [[0, 0, 0], [0, 0, 0], [0, 0, 0]],
+    intensity: 0,
+  };
+  const selectors = (config) => encodeConfigWrites(config).map((r) => r[1]);
+  const without = selectors([layout, layout]);
+  assert.equal(without.includes(0x06) || without.includes(0x0e), false);
+  const withUpper = { ...layout, stickUpper: keys(2, 9, 7) };
+  const reports = encodeConfigWrites([withUpper, withUpper]).filter((r) => r[1] === 0x06 || r[1] === 0x0e);
+  assert.deepEqual(reports.map((r) => bytes(r, 4)), [
+    [0xf0, 0x06, 7, 0],
+    [0xf1, 0x06, 7, 0],
+    [0xf0, 0x0e, 7, 0],
+    [0xf1, 0x0e, 7, 0],
+  ]);
 });
 
 test("key writes put code and modifiers from byte 2", () => {

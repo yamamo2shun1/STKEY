@@ -17,6 +17,7 @@ import {
   SEL_LED,
   SEL_NORMAL,
   SEL_STICK,
+  SEL_STICK_UPPER,
   SEL_UPPER,
   STICK_DIRS,
   STICKS,
@@ -141,21 +142,22 @@ export class StkeyTransport {
     return result;
   }
 
-  private async readLayout(layout: number): Promise<LayoutConfig> {
+  private async readLayout(layout: number, withStickUpper: boolean): Promise<LayoutConfig> {
     const normal = await this.readKeys(SEL_NORMAL, layout, ROWS, COLS);
     const upper = await this.readKeys(SEL_UPPER, layout, ROWS, COLS);
     const stick = await this.readKeys(SEL_STICK, layout, STICKS, STICK_DIRS);
+    const stickUpper = withStickUpper ? await this.readKeys(SEL_STICK_UPPER, layout, STICKS, STICK_DIRS) : undefined;
     const led: Rgb[] = [];
     for (let i = 0; i < LED_COLORS; i++) led.push(decodeRgb(await this.read(SEL_LED, layout, i)));
     const intensity = (await this.read(SEL_INTENSITY, layout, 0))[0];
-    return { normal, upper, stick, led, intensity };
+    return { normal, upper, stick, ...(stickUpper ? { stickUpper } : {}), led, intensity };
   }
 
-  /** Read both layouts. */
-  readConfig(): Promise<DeviceConfig> {
+  /** Read both layouts. withStickUpper: only for firmware that has it (hasStickUpper), others do not answer. */
+  readConfig(withStickUpper: boolean): Promise<DeviceConfig> {
     return this.exclusive(async () => {
       const layouts: LayoutConfig[] = [];
-      for (let l = 0; l < LAYOUTS; l++) layouts.push(await this.readLayout(l));
+      for (let l = 0; l < LAYOUTS; l++) layouts.push(await this.readLayout(l, withStickUpper));
       return [layouts[0], layouts[1]] as DeviceConfig;
     });
   }

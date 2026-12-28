@@ -14,8 +14,9 @@
  *   0xF0 - 0xF2  0x04/0x0C  write LED colour normal/upper/shift    -
  *   0xF0         0x05/0x0D  write LED intensity                    -
  *   0xF0 - 0xF3  0x11/0x19  read normal row, layout 1 / 2          row
+ *   0xF0 - 0xF1  0x06/0x0E  write stick 0 / 1, upper layer         -
  *   (0x12/0x1A upper, 0x13/0x1B stick, 0x14/0x1C LED colour,
- *    0x15/0x1D intensity: reads of the writes above)
+ *    0x15/0x1D intensity, 0x16/0x1E stick upper: reads of the writes above)
  *   0xF5                    save all settings in Flash             [1]=0xF5 [2]=0x01
  *   0xF6                    restart (100ms later)                  [1]=0xF6 [2]=0x01
  *   0xF7         r, g, b    LED colour check (ignored, see below)  -
@@ -32,6 +33,9 @@
  *   report[2] = 0 - 255.
  * - Reply payload from byte 0: row = {code, modifiers} per column; LED
  *   colour = r, g, b; intensity = 0 - 255.
+ * - 0x06 / 0x0E / 0x16 / 0x1E (STKEY only, firmware 0.9.6 and later): the
+ *   upper layer of the sticks. Row replies do not name their command, so
+ *   check the version (0xFC) first: earlier firmware does not answer them.
  * - Writes change the keymaps in RAM and take effect at once; 0xF5 saves
  *   them (plus the current layout and the LED values) in Flash.
  * - The encoder LEDs use the normal colour and the intensity of the
@@ -118,6 +122,7 @@
 #define SEL_STICK         0x03U
 #define SEL_LED           0x04U
 #define SEL_INTENSITY     0x05U
+#define SEL_STICK_UPPER   0x06U
 
 static void reply(const uint8_t data[USB_CONFIG_REPORT_SIZE])
 {
@@ -257,7 +262,7 @@ static void write_entries(KeyEntry* entries, uint32_t count, const uint8_t* payl
     }
 }
 
-/* Selectors 0x01 - 0x05 / 0x09 - 0x0D (write) and 0x11 - 0x15 / 0x19 - 0x1D (read). */
+/* Selectors 0x01 - 0x06 / 0x09 - 0x0E (write) and 0x11 - 0x16 / 0x19 - 0x1E (read). */
 static void layout_command(uint8_t row, uint8_t sel, const uint8_t* payload)
 {
     bool const read      = (sel & SEL_READ) != 0U;
@@ -302,6 +307,19 @@ static void layout_command(uint8_t row, uint8_t sel, const uint8_t* payload)
             else
             {
                 write_entries(g_keymap_stick[layout][row], KEYMAP_STICK_DIRS, payload);
+            }
+        }
+        break;
+    case SEL_STICK_UPPER:
+        if (row < KEYMAP_STICKS)
+        {
+            if (read)
+            {
+                read_entries(g_keymap_stick_upper[layout][row], KEYMAP_STICK_DIRS);
+            }
+            else
+            {
+                write_entries(g_keymap_stick_upper[layout][row], KEYMAP_STICK_DIRS, payload);
             }
         }
         break;
@@ -358,7 +376,7 @@ void ConfigHid_OnReport(const uint8_t* report, uint16_t len)
         {
             read_entries(g_keymap_normal[Keyboard_GetLayout()][row], KEYMAP_COLS);
         }
-        else if (((sel & 0xE0U) == 0U) && ((sel & 0x07U) >= SEL_NORMAL) && ((sel & 0x07U) <= SEL_INTENSITY))
+        else if (((sel & 0xE0U) == 0U) && ((sel & 0x07U) >= SEL_NORMAL) && ((sel & 0x07U) <= SEL_STICK_UPPER))
         {
             layout_command(row, sel, &report[2]);
         }

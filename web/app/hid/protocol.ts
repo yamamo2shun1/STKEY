@@ -46,6 +46,7 @@ export const SEL_UPPER = 0x02;
 export const SEL_STICK = 0x03;
 export const SEL_LED = 0x04;
 export const SEL_INTENSITY = 0x05;
+export const SEL_STICK_UPPER = 0x06; // firmware 0.9.6 and later
 const SEL_LAYOUT2 = 0x08;
 const SEL_READ = 0x10;
 
@@ -54,7 +55,8 @@ export type Selector =
   | typeof SEL_UPPER
   | typeof SEL_STICK
   | typeof SEL_LED
-  | typeof SEL_INTENSITY;
+  | typeof SEL_INTENSITY
+  | typeof SEL_STICK_UPPER;
 
 export interface KeyEntry {
   code: number;
@@ -67,6 +69,7 @@ export interface LayoutConfig {
   normal: KeyEntry[][]; // [ROWS][COLS]
   upper: KeyEntry[][]; // [ROWS][COLS]
   stick: KeyEntry[][]; // [STICKS][STICK_DIRS]
+  stickUpper?: KeyEntry[][]; // the same with Upper held; missing on firmware 0.9.5 and earlier
   led: Rgb[]; // [LED_COLORS]
   intensity: number; // 0 - 255
 }
@@ -90,6 +93,7 @@ export function rowCount(sel: Selector): number {
     case SEL_UPPER:
       return ROWS;
     case SEL_STICK:
+    case SEL_STICK_UPPER:
       return STICKS;
     case SEL_LED:
       return LED_COLORS;
@@ -202,6 +206,13 @@ export function decodeVersion(data: Uint8Array): number | null {
   return data[2] | (data[3] << 8);
 }
 
+/** Firmware that has an upper layer for the sticks. Earlier firmware does not answer SEL_STICK_UPPER. */
+const STICK_UPPER_VERSION = 0x0096;
+
+export function hasStickUpper(info: DeviceInfo | null): boolean {
+  return info !== null && info.version >= STICK_UPPER_VERSION;
+}
+
 export interface DeviceInfo {
   version: number; // BCD (bcdDevice)
   resetFlags: number; // RCC_CSR >> 24 at start-up (firmware 0.9.1: 0)
@@ -297,6 +308,7 @@ export function encodeConfigWrites(config: DeviceConfig): Uint8Array[] {
     layout.normal.forEach((row, r) => reports.push(encodeKeysWrite(SEL_NORMAL, l, r, row)));
     layout.upper.forEach((row, r) => reports.push(encodeKeysWrite(SEL_UPPER, l, r, row)));
     layout.stick.forEach((row, r) => reports.push(encodeKeysWrite(SEL_STICK, l, r, row)));
+    layout.stickUpper?.forEach((row, r) => reports.push(encodeKeysWrite(SEL_STICK_UPPER, l, r, row)));
     layout.led.forEach((rgb, i) => reports.push(encodeLedWrite(l, i, rgb)));
     reports.push(encodeIntensityWrite(l, layout.intensity));
   });

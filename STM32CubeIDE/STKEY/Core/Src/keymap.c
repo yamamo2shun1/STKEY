@@ -12,6 +12,8 @@
  * - Left stick: up = Tab, right = Upper (STK: up = Upper, right = Tab).
  * - Right stick: up = Esc, down = Right Ctrl, left = Right Shift, right = Space
  *   (STK: up = Right Shift, down = Esc, left = Delete, right = Space).
+ * - The upper layer of the sticks (not on STK) starts as a copy of the normal
+ *   one, so the sticks send the same keys with Upper held until it is changed.
  ******************************************************************************
  */
 
@@ -69,10 +71,12 @@ static const KeyEntry default_stick[KEYMAP_LAYOUTS][KEYMAP_STICKS][KEYMAP_STICK_
 KeyEntry g_keymap_normal[KEYMAP_LAYOUTS][KEYMAP_ROWS][KEYMAP_COLS];
 KeyEntry g_keymap_upper[KEYMAP_LAYOUTS][KEYMAP_ROWS][KEYMAP_COLS];
 KeyEntry g_keymap_stick[KEYMAP_LAYOUTS][KEYMAP_STICKS][KEYMAP_STICK_DIRS];
+KeyEntry g_keymap_stick_upper[KEYMAP_LAYOUTS][KEYMAP_STICKS][KEYMAP_STICK_DIRS];
 
 void Keymap_LoadDefaults(void)
 {
     memcpy(g_keymap_normal, default_normal, sizeof(g_keymap_normal));
     memcpy(g_keymap_upper, default_upper, sizeof(g_keymap_upper));
     memcpy(g_keymap_stick, default_stick, sizeof(g_keymap_stick));
+    memcpy(g_keymap_stick_upper, default_stick, sizeof(g_keymap_stick_upper));
 }

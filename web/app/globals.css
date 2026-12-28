@@ -68,7 +68,7 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .toolbar .spacer { flex: 1; }
 .segmented { display: inline-flex; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
-.segmented button { min-height: 32px; padding: 0 14px; border: 0; border-radius: 7px; background: none; color: var(--muted); font-size: 12px; font-weight: 650; }
+.segmented button { min-height: 32px; padding: 0 12px; border: 0; border-radius: 7px; background: none; color: var(--muted); font-size: 12px; font-weight: 650; }
 .segmented button[aria-pressed="true"] { background: var(--panel-raised); color: var(--text); box-shadow: inset 0 0 0 1px #3a3f45; }
 .dirty { color: var(--warn); font: 600 11px/1 var(--mono); letter-spacing: .06em; }
 

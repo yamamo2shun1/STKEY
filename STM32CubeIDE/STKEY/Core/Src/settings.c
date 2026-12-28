@@ -28,6 +28,12 @@
  *   and side) after the Upper CC, again in the padding: records keep the
  *   448-byte slots. Version 2 and 3 records are loaded with the defaults for
  *   what they lack (absolute output), and the next save is version 4.
+ * - Version 5 (firmware 0.9.6) adds the upper layer of the sticks after the
+ *   output modes. It does not fit into the padding, so the records are longer
+ *   (520 bytes) and the slots are at other addresses again. Without a version 5
+ *   record the last valid version 2 - 4 record (448 bytes per slot) is loaded,
+ *   then version 1, with the normal stick entries in the upper layer too (as
+ *   those versions worked). As above, the first save erases the area first.
  *
  * In dual-bank mode (FLASH_OPTR.DBANK = 1, 2KB pages) the area is in bank 2
  * while the code runs from bank 1, so the CPU keeps running during an
@@ -46,7 +52,8 @@
 #define SETTINGS_BASE         0x0807B000UL
 #define SETTINGS_SIZE         0x4000UL /* 16KB */
 #define SETTINGS_MAGIC        0x31534B53UL /* "SKS1" */
-#define SETTINGS_VERSION      4U
+#define SETTINGS_VERSION      5U
+#define SETTINGS_VERSION_V4   4U
 #define SETTINGS_VERSION_V3   3U
 #define SETTINGS_VERSION_V2   2U
 #define SETTINGS_VERSION_V1   1U
@@ -81,12 +88,19 @@ typedef struct
     uint8_t midi_cc[SETTINGS_ENCODERS][SETTINGS_ENC_SIDES]; /* 0 - 127 */
     uint8_t upper_cc;                                        /* version 3: CC number, + SETTINGS_UPPER_CC_OFF */
     uint8_t midi_mode[SETTINGS_ENC_SIDES];                   /* version 4: bits 2n .. 2n+1 = ENC(n+1), SETTINGS_MIDI_* */
+    KeyEntry stick_upper[KEYMAP_LAYOUTS][KEYMAP_STICKS][KEYMAP_STICK_DIRS]; /* version 5 */
 } SettingsData;
 
 _Static_assert(offsetof(SettingsData, midi_channel) == sizeof(SettingsDataV1), "version 2 starts with the version 1 data");
 
+/* Version 2 - 4 data are the first bytes of SettingsData, up to these sizes. */
+#define DATA_SIZE_V2 offsetof(SettingsData, upper_cc)
+#define DATA_SIZE_V3 offsetof(SettingsData, midi_mode)
+#define DATA_SIZE_V4 offsetof(SettingsData, stick_upper)
+
 #define RECORD_HEADER_SIZE 16U
 #define RECORD_PAD         ((8U - ((RECORD_HEADER_SIZE + sizeof(SettingsData) + 4U) % 8U)) % 8U)
+#define RECORD_PAD_V4      ((8U - ((RECORD_HEADER_SIZE + DATA_SIZE_V4 + 4U) % 8U)) % 8U)
 #define RECORD_PAD_V1      ((8U - ((RECORD_HEADER_SIZE + sizeof(SettingsDataV1) + 4U) % 8U)) % 8U)
 
 typedef struct
@@ -100,6 +114,19 @@ typedef struct
     uint8_t pad[RECORD_PAD];
     uint32_t crc; /* over everything before it */
 } SettingsRecord;
+
+/* Version 2 - 4 (firmware 0.9.3 - 0.9.5) */
+typedef struct
+{
+    uint32_t magic;
+    uint16_t version;
+    uint16_t size; /* DATA_SIZE_V2 - DATA_SIZE_V4 */
+    uint32_t seq;
+    uint32_t reserved;
+    uint8_t data[DATA_SIZE_V4];
+    uint8_t pad[RECORD_PAD_V4];
+    uint32_t crc;
+} SettingsRecordV4;
 
 typedef struct
 {
@@ -116,10 +143,12 @@ typedef struct
 _Static_assert(offsetof(SettingsRecord, data) == RECORD_HEADER_SIZE, "record header");
 _Static_assert(sizeof(SettingsRecordV1) == 440U, "version 1 records as written by firmware 0.9.0 - 0.9.2");
 _Static_assert((sizeof(SettingsRecord) % 8U) == 0U, "records are programmed in double words");
-_Static_assert(sizeof(SettingsRecord) == 448U, "version 2, 3 and 4 records share the slots");
+_Static_assert(sizeof(SettingsRecordV4) == 448U, "version 2, 3 and 4 records as written by firmware 0.9.3 - 0.9.5");
+_Static_assert(sizeof(SettingsRecord) == 520U, "version 5 records");
 _Static_assert(offsetof(SettingsRecord, crc) == (sizeof(SettingsRecord) - 4U), "CRC is the last word");
 
 #define SETTINGS_SLOTS    (SETTINGS_SIZE / sizeof(SettingsRecord))
+#define SETTINGS_SLOTS_V4 (SETTINGS_SIZE / sizeof(SettingsRecordV4))
 #define SETTINGS_SLOTS_V1 (SETTINGS_SIZE / sizeof(SettingsRecordV1))
 
 /* clang-format off */
@@ -138,7 +167,7 @@ static uint8_t upper_cc;
 static uint8_t midi_mode[SETTINGS_ENCODERS][SETTINGS_ENC_SIDES];
 static SettingsData saved; /* contents of the last valid record (or the defaults) */
 static uint32_t last_seq;
-static bool erase_before_save; /* the area holds other records (version 1 or broken ones) */
+static bool erase_before_save; /* the area holds other records (version 1 - 4 or broken ones) */
 
 /*--------------------------------------------------------------------
  * Flash access
@@ -239,13 +268,20 @@ static const SettingsRecord* slot_record(uint32_t slot)
     return (const SettingsRecord*) (SETTINGS_BASE + (slot * sizeof(SettingsRecord)));
 }
 
-/* Version 2 data ends before upper_cc, version 3 data before midi_mode. */
 static bool record_valid(const SettingsRecord* record)
 {
-    bool const v4 = (record->version == SETTINGS_VERSION) && (record->size == sizeof(SettingsData));
-    bool const v3 = (record->version == SETTINGS_VERSION_V3) && (record->size == offsetof(SettingsData, midi_mode));
-    bool const v2 = (record->version == SETTINGS_VERSION_V2) && (record->size == offsetof(SettingsData, upper_cc));
-    return (record->magic == SETTINGS_MAGIC) && (v4 || v3 || v2) && (record->crc == crc32(record, offsetof(SettingsRecord, crc)));
+    return (record->magic == SETTINGS_MAGIC) && (record->version == SETTINGS_VERSION) && (record->size == sizeof(SettingsData)) &&
+           (record->crc == crc32(record, offsetof(SettingsRecord, crc)));
+}
+
+/* Version 2 data ends before upper_cc, version 3 data before midi_mode, version 4 data before stick_upper. */
+static bool record_valid_v4(const SettingsRecordV4* record)
+{
+    bool const v4 = (record->version == SETTINGS_VERSION_V4) && (record->size == DATA_SIZE_V4);
+    bool const v3 = (record->version == SETTINGS_VERSION_V3) && (record->size == DATA_SIZE_V3);
+    bool const v2 = (record->version == SETTINGS_VERSION_V2) && (record->size == DATA_SIZE_V2);
+    return (record->magic == SETTINGS_MAGIC) && (v4 || v3 || v2) &&
+           (record->crc == crc32(record, offsetof(SettingsRecordV4, crc)));
 }
 
 static bool slot_erased(uint32_t slot)
@@ -275,6 +311,26 @@ static const SettingsRecordV1* find_last_v1(void)
         }
         if ((record->magic == SETTINGS_MAGIC) && (record->version == SETTINGS_VERSION_V1) && (record->size == sizeof(SettingsDataV1)) &&
             (record->crc == crc32(record, offsetof(SettingsRecordV1, crc))))
+        {
+            last = record;
+        }
+    }
+    return last;
+}
+
+/* Last valid version 2 - 4 record (NULL if none), for the first start after an update from 0.9.3 - 0.9.5. */
+static const SettingsRecordV4* find_last_v4(void)
+{
+    const SettingsRecordV4* last = NULL;
+
+    for (uint32_t slot = 0U; slot < SETTINGS_SLOTS_V4; slot++)
+    {
+        const SettingsRecordV4* const record = (const SettingsRecordV4*) (SETTINGS_BASE + (slot * sizeof(SettingsRecordV4)));
+        if (record->magic == ERASED_WORD)
+        {
+            break;
+        }
+        if (record_valid_v4(record))
         {
             last = record;
         }
@@ -369,6 +425,7 @@ static void gather(SettingsData* data)
         }
         data->midi_mode[s] = packed;
     }
+    memcpy(data->stick_upper, g_keymap_stick_upper, sizeof(data->stick_upper));
 }
 
 static void apply(const SettingsData* data)
@@ -395,6 +452,20 @@ static void apply(const SettingsData* data)
             midi_mode[n][s] = (uint8_t) ((data->midi_mode[s] >> (2U * n)) & 0x03U);
         }
     }
+    memcpy(g_keymap_stick_upper, data->stick_upper, sizeof(g_keymap_stick_upper));
+}
+
+/*
+ * Data of a version 1 - 4 record: the first `size` bytes of SettingsData. The rest keeps the defaults
+ * (call after load_defaults()), except that the sticks get their normal entries in the upper layer.
+ */
+static void apply_old(const void* old, uint32_t size)
+{
+    SettingsData data;
+    gather(&data);
+    memcpy(&data, old, size);
+    memcpy(data.stick_upper, data.stick, sizeof(data.stick_upper));
+    apply(&data);
 }
 
 static void load_defaults(void)
@@ -427,25 +498,25 @@ void Settings_Init(void)
     load_defaults();
     if (record != NULL)
     {
-        /* Defaults for what an older record lacks (record_valid() checked size against the version). */
-        SettingsData data;
-        gather(&data);
-        memcpy(&data, &record->data, record->size);
-        apply(&data);
+        apply(&record->data);
         last_seq                = record->seq;
         g_stkey.settings_source = 1U;
     }
     else
     {
-        erase_before_save                 = !slot_erased(0U);
-        const SettingsRecordV1* const old = find_last_v1();
-        if (old != NULL)
+        erase_before_save                = !slot_erased(0U);
+        const SettingsRecordV4* const v4 = find_last_v4();
+        const SettingsRecordV1* const v1 = (v4 == NULL) ? find_last_v1() : NULL;
+        if (v4 != NULL)
         {
-            SettingsData data;
-            gather(&data); /* defaults, for the MIDI values */
-            memcpy(&data, &old->data, sizeof(old->data));
-            apply(&data);
-            last_seq                = old->seq;
+            apply_old(v4->data, v4->size); /* record_valid_v4() checked size against the version */
+            last_seq                = v4->seq;
+            g_stkey.settings_source = 3U;
+        }
+        else if (v1 != NULL)
+        {
+            apply_old(&v1->data, sizeof(v1->data));
+            last_seq                = v1->seq;
             g_stkey.settings_source = 2U;
         }
     }

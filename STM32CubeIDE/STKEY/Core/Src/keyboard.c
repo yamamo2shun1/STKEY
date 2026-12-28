@@ -12,9 +12,9 @@
  *   leave keys stuck or release them early. (C4NDY_STK clears all keys
  *   when Upper is released.)
  * - Sticks (stick_input.c): each of the 9 directions of a stick is a key
- *   with its entry in the stick table of the current layout (no upper
- *   layer for the sticks). Moving to another direction releases the old
- *   one first.
+ *   with its entries in the normal and upper stick tables of the current
+ *   layout, chosen as for the keys above. Moving to another direction
+ *   releases the old one first.
  * - KC_LAYOUT switches layout 1 / 2 when pressed and saves the layout in
  *   Flash (settings.c), so the keyboard starts with it. KC_RESET restarts the
  *   keyboard 100ms after it is released.
@@ -179,8 +179,7 @@ static void scan_sticks(void)
         }
         if (dir != STICK_DIR_NONE)
         {
-            KeyEntry const entry = g_keymap_stick[layout][s][dir];
-            key_down(STICK_SOURCE(s, dir), entry, entry);
+            key_down(STICK_SOURCE(s, dir), g_keymap_stick[layout][s][dir], g_keymap_stick_upper[layout][s][dir]);
         }
         prev_dir[s] = dir;
     }

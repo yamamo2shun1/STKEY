@@ -7,7 +7,8 @@
  * the same TOML layouts and Confiseur commands can be used:
  * - 2 layouts, switched with KC_LAYOUT
  * - per layout: normal and upper layer (4 rows x 10 columns, row 0 = top,
- *   column 0 = left) and 2 sticks x 9 directions (3 x 3, index 4 = center)
+ *   column 0 = left), and normal and upper layer of 2 sticks x 9 directions
+ *   (3 x 3, index 4 = center). The upper layer of the sticks is STKEY only.
  ******************************************************************************
  */
 
@@ -126,6 +127,7 @@ extern "C"
     extern KeyEntry g_keymap_normal[KEYMAP_LAYOUTS][KEYMAP_ROWS][KEYMAP_COLS];
     extern KeyEntry g_keymap_upper[KEYMAP_LAYOUTS][KEYMAP_ROWS][KEYMAP_COLS];
     extern KeyEntry g_keymap_stick[KEYMAP_LAYOUTS][KEYMAP_STICKS][KEYMAP_STICK_DIRS];
+    extern KeyEntry g_keymap_stick_upper[KEYMAP_LAYOUTS][KEYMAP_STICKS][KEYMAP_STICK_DIRS];
 
     /* Copy the default tables into the current tables. */
     void Keymap_LoadDefaults(void);

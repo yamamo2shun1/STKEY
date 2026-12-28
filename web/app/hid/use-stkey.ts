@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { DeviceConfig, DeviceInfo, MidiConfig, SticksReading } from "./protocol.ts";
+import { hasStickUpper, type DeviceConfig, type DeviceInfo, type MidiConfig, type SticksReading } from "./protocol.ts";
 import { HID_FILTERS, isConfigInterface, StkeyTransport } from "./transport.ts";
 
 export type ConnectionStatus =
@@ -14,11 +14,18 @@ export type ConnectionStatus =
 
 export type BusyAction = "reading" | "writing" | "resetting" | "uf2" | null;
 
-/** Keymaps / LEDs of both layouts and the encoder MIDI settings (null: firmware 0.9.2 or earlier). */
-async function readSettings(t: StkeyTransport): Promise<{ config: DeviceConfig; midi: MidiConfig | null }> {
-  const config = await t.readConfig();
+interface Settings {
+  info: DeviceInfo | null; // null: firmware 0.9.0 or earlier
+  config: DeviceConfig;
+  midi: MidiConfig | null; // null: firmware 0.9.2 or earlier
+}
+
+/** Firmware version, keymaps / LEDs of both layouts and the encoder MIDI settings. The version tells what can be read. */
+async function readSettings(t: StkeyTransport): Promise<Settings> {
+  const info = await t.readDeviceInfo();
+  const config = await t.readConfig(hasStickUpper(info));
   const midi = await t.readMidi();
-  return { config, midi };
+  return { info, config, midi };
 }
 
 function message(error: unknown): string {
@@ -52,7 +59,7 @@ export function useStkey() {
       try {
         await transport.open();
         const settings = await readSettings(transport);
-        setDeviceInfo(await transport.readDeviceInfo());
+        setDeviceInfo(settings.info);
         setDeviceMidi(settings.midi);
         setDeviceConfig(settings.config);
         updateStatus("connected");

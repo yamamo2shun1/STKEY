@@ -29,7 +29,7 @@ Write-Host '  +10 hse_measured_hz, sysclk_source (3 = PLL), sysclk_hz, css_detec
 Write-Host '  +20 init_ok (bit0 USB, bit1 sticks, bit2 LEDs, bit3 encoders), usb_mounted, usb_suspended, usb_mount_count'
 Write-Host '  +30 host_leds, keys_sent, config_reports, config_last_cmd'
 Write-Host '  +40 keymap_layout (0 = layout 1), upper_holders, stick_dir[2] (0 UL 1 U 2 UR / 3 L 4 none 5 R / 6 DL 7 D 8 DR)'
-Write-Host '  +50 settings_source (1 = from Flash), settings_seq, settings_saves, settings_errors'
+Write-Host '  +50 settings_source (1 = from Flash, 2 / 3 = from an older record), settings_seq, settings_saves, settings_errors'
 Write-Host '  +60 enc_side (bit n = ENC n+1 right), cc_value left (byte n = ENC n+1), cc_value right, midi_sent'
 Write-Host '  +70 reset_flags (RCC_CSR >> 24: bit2 PIN, bit3 BOR, bit4 software, bit5 IWDG), boot_count (1 = first start since power-on)'
 Write-Host "g_keyscan @ 0x$keys : magic, scan_count, raw[4], keys[4], enc_sw, unexpected"

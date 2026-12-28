@@ -28,20 +28,20 @@ import { useStkey } from "../hid/use-stkey.ts";
 import { InputTest } from "./input-test.tsx";
 import { SiteHeader } from "../site-header.tsx";
 
-type Layer = "normal" | "upper" | "stick";
+type Layer = "normal" | "upper" | "stick" | "stickUpper";
 type Selection = { kind: "key"; row: number; col: number } | { kind: "stick"; stick: number; dir: number } | null;
 type Confirm = "reset" | "uf2" | null;
 
-const LAYER_NAMES: Record<Layer, string> = { normal: "Normal", upper: "Upper", stick: "Sticks" };
+const LAYER_NAMES: Record<Layer, string> = { normal: "Normal", upper: "Upper", stick: "Sticks", stickUpper: "Sticks (Upper)" };
 const STICK_NAMES = ["Left stick", "Right stick"];
 const DIR_NAMES = ["Up-left", "Up", "Up-right", "Left", "Center", "Right", "Down-left", "Down", "Down-right"];
 const STICK_CENTER = 4;
 const LED_NORMAL = 0;
 const LED_SHIFT = 2; // STKEY has no shift layer: with output modes, the colour of absolute value 0
 
-function entryAt(config: DeviceConfig, layout: number, layer: Layer, a: number, b: number): KeyEntry {
-  const l = config[layout];
-  return layer === "stick" ? l.stick[a][b] : l[layer][a][b];
+/** Table of a layer: [row][column] or [stick][direction]. undefined: the firmware has no upper layer for the sticks. */
+function layerTable(config: DeviceConfig, layout: number, layer: Layer): KeyEntry[][] | undefined {
+  return config[layout][layer];
 }
 
 function sameEntry(a: KeyEntry, b: KeyEntry): boolean {
@@ -119,22 +119,19 @@ export function Configurator() {
     setDraft(next);
   };
 
+  const [selectedRow, selectedCol] = !selection
+    ? [0, 0]
+    : selection.kind === "key"
+      ? [selection.row, selection.col]
+      : [selection.stick, selection.dir];
   const selectedEntry: KeyEntry | null =
-    draft && selection
-      ? selection.kind === "key"
-        ? entryAt(draft, layout, layer, selection.row, selection.col)
-        : draft[layout].stick[selection.stick][selection.dir]
-      : null;
+    draft && selection ? (layerTable(draft, layout, layer)?.[selectedRow][selectedCol] ?? null) : null;
 
   const setSelectedEntry = (entry: KeyEntry) => {
     if (!selection) return;
     update((config) => {
-      if (selection.kind === "key") {
-        const l = config[layout];
-        (layer === "upper" ? l.upper : l.normal)[selection.row][selection.col] = entry;
-      } else {
-        config[layout].stick[selection.stick][selection.dir] = entry;
-      }
+      const table = layerTable(config, layout, layer);
+      if (table) table[selectedRow][selectedCol] = entry;
     });
   };
 
@@ -191,34 +188,41 @@ export function Configurator() {
     );
   };
 
-  const renderSticks = (config: DeviceConfig) => (
-    <div className="sticks">
-      {STICK_NAMES.map((name, stick) => (
-        <div className="stick" key={name}>
-          <h3>{name}</h3>
-          <div className="stick-grid" role="group" aria-label={`${name}, layout ${layout + 1}`}>
-            {Array.from({ length: STICK_DIRS }, (_, dir) =>
-              dir === STICK_CENTER ? (
-                <span key={dir} className="stick-center">
-                  neutral
-                </span>
-              ) : (
-                <span key={dir} style={{ display: "contents" }}>
-                  {keyButton(
-                    config[layout].stick[stick][dir],
-                    source?.[layout].stick[stick][dir],
-                    selection?.kind === "stick" && selection.stick === stick && selection.dir === dir,
-                    `${name} ${DIR_NAMES[dir]}`,
-                    () => setSelection({ kind: "stick", stick, dir }),
-                  )}
-                </span>
-              ),
-            )}
+  const renderSticks = (config: DeviceConfig) => {
+    const table = layerTable(config, layout, layer);
+    if (!table) {
+      return <p className="hint">This firmware sends the same keys with Upper held. Update the firmware to change them.</p>;
+    }
+    const original = source ? layerTable(source, layout, layer) : undefined;
+    return (
+      <div className="sticks">
+        {STICK_NAMES.map((name, stick) => (
+          <div className="stick" key={name}>
+            <h3>{name}</h3>
+            <div className="stick-grid" role="group" aria-label={`${name}${layer === "stickUpper" ? ", Upper held" : ""}, layout ${layout + 1}`}>
+              {Array.from({ length: STICK_DIRS }, (_, dir) =>
+                dir === STICK_CENTER ? (
+                  <span key={dir} className="stick-center">
+                    neutral
+                  </span>
+                ) : (
+                  <span key={dir} style={{ display: "contents" }}>
+                    {keyButton(
+                      table[stick][dir],
+                      original?.[stick][dir],
+                      selection?.kind === "stick" && selection.stick === stick && selection.dir === dir,
+                      `${name} ${DIR_NAMES[dir]}`,
+                      () => setSelection({ kind: "stick", stick, dir }),
+                    )}
+                  </span>
+                ),
+              )}
+            </div>
           </div>
-        </div>
-      ))}
-    </div>
-  );
+        ))}
+      </div>
+    );
+  };
 
   const renderKeyPanel = () => {
     if (!selection || !selectedEntry) {
@@ -227,7 +231,7 @@ export function Configurator() {
     const title =
       selection.kind === "key"
         ? `${LAYER_NAMES[layer]} · row ${selection.row + 1}, column ${selection.col + 1}`
-        : `${STICK_NAMES[selection.stick]} · ${DIR_NAMES[selection.dir]}`;
+        : `${STICK_NAMES[selection.stick]} · ${DIR_NAMES[selection.dir]}${layer === "stickUpper" ? " · Upper" : ""}`;
     const known = keyInfo(selectedEntry.code) !== undefined;
     return (
       <>
@@ -664,7 +668,7 @@ export function Configurator() {
             </div>
 
             <div className="editor">
-              <section className="card">{layer === "stick" ? renderSticks(draft) : renderBoard(draft)}</section>
+              <section className="card">{layer === "stick" || layer === "stickUpper" ? renderSticks(draft) : renderBoard(draft)}</section>
               <aside className="card panel" aria-label="Selected key">
                 {renderKeyPanel()}
               </aside>

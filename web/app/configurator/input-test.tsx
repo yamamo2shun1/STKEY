@@ -11,7 +11,7 @@ import {
   type StickPosition,
   type SticksReading,
 } from "../hid/protocol.ts";
-import { KC_NULL, keyLabel, modifierLabels } from "../hid/keycodes.ts";
+import { KC_NULL, KC_UPPER, keyLabel, modifierLabels } from "../hid/keycodes.ts";
 
 const POLL_MS = 30;
 const HIDDEN_POLL_MS = 250;
@@ -47,11 +47,14 @@ function sectorPath(r1: number, r2: number, from: number, to: number): string {
 function useSticks(active: boolean, readSticks: () => Promise<SticksReading>) {
   const [reading, setReading] = useState<SticksReading | null>(null);
   const [failed, setFailed] = useState(false);
+  // Upper when each stick went to its direction: like the keys, a direction keeps its entry until it is released.
+  const [upper, setUpper] = useState<boolean[]>([false, false]);
 
   useEffect(() => {
     if (!active || failed) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let last: SticksReading | null = null;
     const tick = async () => {
       if (stopped) return;
       if (document.hidden) {
@@ -61,7 +64,10 @@ function useSticks(active: boolean, readSticks: () => Promise<SticksReading>) {
       try {
         const next = await readSticks();
         if (stopped) return;
+        const previous = last;
+        last = next;
         setReading(next);
+        setUpper((held) => next.sticks.map((s, i) => (previous?.sticks[i].dir === s.dir ? held[i] : next.upperHeld)));
         timer = setTimeout(tick, POLL_MS);
       } catch {
         if (!stopped) setFailed(true);
@@ -74,7 +80,7 @@ function useSticks(active: boolean, readSticks: () => Promise<SticksReading>) {
     };
   }, [active, failed, readSticks]);
 
-  return { reading, failed, retry: () => setFailed(false) };
+  return { reading, upper, failed, retry: () => setFailed(false) };
 }
 
 function StickView({ name, stick, entryLabel, centered }: { name: string; stick: StickPosition | null; entryLabel: string; centered: boolean }) {
@@ -128,11 +134,12 @@ export function InputTest({
 }) {
   const [text, setText] = useState("");
   const [lastKey, setLastKey] = useState<string | null>(null);
-  const { reading, failed, retry } = useSticks(active, readSticks);
+  const { reading, upper, failed, retry } = useSticks(active, readSticks);
 
   const entryLabel = (stick: number, dir: number): string => {
     if (!reading || dir === STICK_DIR_NONE) return "";
-    const entry = config[reading.layout === 1 ? 1 : 0].stick[stick][dir];
+    const { stick: normal, stickUpper } = config[reading.layout === 1 ? 1 : 0];
+    const entry = upper[stick] && stickUpper && normal[stick][dir].code !== KC_UPPER ? stickUpper[stick][dir] : normal[stick][dir];
     const mods = modifierLabels(entry.mods);
     const key = entry.code === KC_NULL ? "" : keyLabel(entry.code);
     return [...mods, key].filter(Boolean).join(" + ") || "nothing";
