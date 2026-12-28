@@ -8,6 +8,7 @@ import {
   decodeMidi,
   decodeStatus,
   decodeSticks,
+  decodeStickSettings,
   decodeVersion,
   formatVersion,
   encodeConfigWrites,
@@ -16,7 +17,9 @@ import {
   encodeLedWrite,
   encodeMidiWrite,
   encodeRead,
+  encodeStickSettingsWrite,
   FACTORY_RESET_REPORT,
+  hasStickSettings,
   hasStickUpper,
   hasSwitch,
   hexToRgb,
@@ -35,7 +38,9 @@ import {
   SEL_STICK,
   SEL_STICK_UPPER,
   SEL_UPPER,
+  STICK_ANGLE_READ_REPORT,
   STICKS_REPORT,
+  stickSectors,
   UF2_MODE_REPORT,
   VERSION_REPORT,
 } from "../app/hid/protocol.ts";
@@ -79,6 +84,40 @@ test("upper layer of the sticks: selector 0x06, only from firmware 0.9.6", () =>
     [0xf0, 0x0e, 7, 0],
     [0xf1, 0x0e, 7, 0],
   ]);
+});
+
+test("0xFE reads and writes the stick boundary in 0.5 degree units, only from firmware 0.9.7", () => {
+  assert.deepEqual(bytes(STICK_ANGLE_READ_REPORT, 3), [0xfe, 0x00, 0x00]);
+  assert.deepEqual(bytes(encodeStickSettingsWrite({ boundary: 22.5 }), 3), [0xfe, 0x01, 45]);
+  assert.deepEqual(bytes(encodeStickSettingsWrite({ boundary: 5 }), 3), [0xfe, 0x01, 20]);
+  assert.deepEqual(bytes(encodeStickSettingsWrite({ boundary: 60 }), 3), [0xfe, 0x01, 90]);
+  const data = new Uint8Array(REPORT_SIZE);
+  data.set([0x00, 0xfe, 61]);
+  assert.deepEqual(decodeStickSettings(data), { boundary: 30.5 });
+  data[1] = 0xfd;
+  assert.equal(decodeStickSettings(data), null);
+
+  const info = (version) => ({ version, resetFlags: 0, bootCount: 1 });
+  assert.equal(hasStickSettings(null), false);
+  assert.equal(hasStickSettings(info(0x0096)), false);
+  assert.equal(hasStickSettings(info(0x0097)), true);
+});
+
+test("stick sectors: left / right meet the diagonals at the boundary", () => {
+  const sector = (settings, dir) => {
+    const { from, to } = stickSectors(settings).find((s) => s.dir === dir);
+    return [from, to];
+  };
+  const set = { boundary: 30 };
+  assert.deepEqual(sector(set, 5), [-30, 30]);
+  assert.deepEqual(sector(set, 2), [30, 65]);
+  assert.deepEqual(sector(set, 0), [115, 150]);
+  assert.deepEqual(sector(set, 3), [150, 210]);
+  assert.deepEqual(sector(set, 6), [210, 245]);
+  assert.deepEqual(sector(set, 8), [295, 330]);
+  // Firmware 0.9.6 and earlier: fixed, with a gap
+  assert.deepEqual(sector(null, 5), [-20, 20]);
+  assert.deepEqual(sector(null, 8), [295, 335]);
 });
 
 test("key writes put code and modifiers from byte 2", () => {

@@ -27,6 +27,8 @@
  *   0xFC                    read the firmware version and reset    [1]=0xFC [2..3]=STKEY_FW_BCD, see below
  *   0xFD         0x00       read the encoder MIDI settings         [1]=0xFD, see below
  *   0xFD         0x01       write the encoder MIDI settings        -
+ *   0xFE         0x00       read the stick boundary                [1]=0xFE [2]=0.5 deg units
+ *   0xFE         0x01       write the stick boundary, [2]          -
  *
  * - Write payload: report[2 + 2 * col] = key code, report[3 + 2 * col] =
  *   modifier bits (M_*); LED colour report[2..4] = r, g, b; intensity
@@ -74,6 +76,10 @@
  *   and [21] = 0x01 (= [13..20] are valid); a write without it keeps the
  *   modes (firmware 0.9.4 and earlier answer 0 there). Takes effect at
  *   once; 0xF5 saves it.
+ * - 0xFE (STKEY only, firmware 0.9.7 and later): the boundary between right /
+ *   left and the diagonals of both sticks (stick_input.c), in 0.5 deg from
+ *   horizontal: 20 - 90 (10 - 45 deg), 45 by default. Other values are
+ *   ignored. Takes effect at once; 0xF5 saves it.
  * - Unknown commands, bad rows and short reports are ignored.
  *
  * Runs in tud_task() (main loop context), like Keyboard_Task(): no locking
@@ -105,6 +111,10 @@
 #define CMD_STICKS        0xFBU
 #define CMD_VERSION       0xFCU
 #define CMD_MIDI          0xFDU
+#define CMD_STICK_ANGLE   0xFEU
+
+#define STICK_ANGLE_READ  0x00U
+#define STICK_ANGLE_WRITE 0x01U
 
 #define MIDI_READ         0x00U
 #define MIDI_WRITE        0x01U
@@ -223,6 +233,22 @@ static void midi_command(const uint8_t* report)
             }
         }
         data[21] = MIDI_MODE_VALID;
+        reply(data);
+    }
+}
+
+/* 0xFE: boundary between right / left and the diagonals (settings.c). */
+static void stick_angle_command(const uint8_t* report)
+{
+    if (report[1] == STICK_ANGLE_WRITE)
+    {
+        Settings_SetStickBoundary(report[2]);
+    }
+    else if (report[1] == STICK_ANGLE_READ)
+    {
+        uint8_t data[USB_CONFIG_REPORT_SIZE] = {0};
+        data[1]                              = CMD_STICK_ANGLE;
+        data[2]                              = Settings_GetStickBoundary();
         reply(data);
     }
 }
@@ -424,6 +450,9 @@ void ConfigHid_OnReport(const uint8_t* report, uint16_t len)
     }
     case CMD_MIDI:
         midi_command(report);
+        break;
+    case CMD_STICK_ANGLE:
+        stick_angle_command(report);
         break;
     default:
         break;

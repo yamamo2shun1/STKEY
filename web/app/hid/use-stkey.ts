@@ -1,7 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { hasStickUpper, type DeviceConfig, type DeviceInfo, type MidiConfig, type SticksReading } from "./protocol.ts";
+import {
+  hasStickSettings,
+  hasStickUpper,
+  type DeviceConfig,
+  type DeviceInfo,
+  type MidiConfig,
+  type SticksReading,
+  type StickSettings,
+} from "./protocol.ts";
 import { HID_FILTERS, isConfigInterface, StkeyTransport } from "./transport.ts";
 
 export type ConnectionStatus =
@@ -18,14 +26,16 @@ interface Settings {
   info: DeviceInfo | null; // null: firmware 0.9.0 or earlier
   config: DeviceConfig;
   midi: MidiConfig | null; // null: firmware 0.9.2 or earlier
+  sticks: StickSettings | null; // null: firmware 0.9.6 or earlier
 }
 
-/** Firmware version, keymaps / LEDs of both layouts and the encoder MIDI settings. The version tells what can be read. */
+/** Firmware version, keymaps / LEDs of both layouts, the encoder MIDI and the stick settings. The version tells what can be read. */
 async function readSettings(t: StkeyTransport): Promise<Settings> {
   const info = await t.readDeviceInfo();
   const config = await t.readConfig(hasStickUpper(info));
   const midi = await t.readMidi();
-  return { info, config, midi };
+  const sticks = hasStickSettings(info) ? await t.readStickSettings() : null;
+  return { info, config, midi, sticks };
 }
 
 function message(error: unknown): string {
@@ -37,6 +47,7 @@ export function useStkey() {
   const [busy, setBusy] = useState<BusyAction>(null);
   const [deviceConfig, setDeviceConfig] = useState<DeviceConfig | null>(null);
   const [deviceMidi, setDeviceMidi] = useState<MidiConfig | null>(null);
+  const [deviceSticks, setDeviceSticks] = useState<StickSettings | null>(null);
   const [deviceInfo, setDeviceInfo] = useState<DeviceInfo | null>(null); // null = firmware 0.9.0 or earlier
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -61,6 +72,7 @@ export function useStkey() {
         const settings = await readSettings(transport);
         setDeviceInfo(settings.info);
         setDeviceMidi(settings.midi);
+        setDeviceSticks(settings.sticks);
         setDeviceConfig(settings.config);
         updateStatus("connected");
         setNotice(null);
@@ -83,6 +95,7 @@ export function useStkey() {
       if (transport) await transport.close().catch(() => undefined);
       setDeviceConfig(null);
       setDeviceMidi(null);
+      setDeviceSticks(null);
       setDeviceInfo(null);
       updateStatus(next);
     },
@@ -158,6 +171,7 @@ export function useStkey() {
     try {
       const settings = await run("reading", readSettings);
       setDeviceMidi(settings.midi);
+      setDeviceSticks(settings.sticks);
       setDeviceConfig(settings.config);
       setNotice("Loaded the settings from STKEY.");
     } catch (e) {
@@ -167,15 +181,16 @@ export function useStkey() {
 
   /** Returns true when written and saved. */
   const writeAndSave = useCallback(
-    async (config: DeviceConfig, midi: MidiConfig | null) => {
+    async (config: DeviceConfig, midi: MidiConfig | null, sticks: StickSettings | null) => {
       try {
-        const saved = await run("writing", (t) => t.writeAndSave(config, midi));
+        const saved = await run("writing", (t) => t.writeAndSave(config, midi, sticks));
         if (!saved) {
           setError("STKEY could not save the settings in Flash. The new settings work until it restarts.");
           return false;
         }
         const settings = await run("reading", readSettings);
         setDeviceMidi(settings.midi);
+        setDeviceSticks(settings.sticks);
         setDeviceConfig(settings.config);
         setNotice("Saved to STKEY.");
         return true;
@@ -193,6 +208,7 @@ export function useStkey() {
       if (!ok) setError("STKEY could not save the default settings.");
       const settings = await run("reading", readSettings);
       setDeviceMidi(settings.midi);
+      setDeviceSticks(settings.sticks);
       setDeviceConfig(settings.config);
       if (ok) setNotice("Restored the default settings.");
     } catch (e) {
@@ -223,6 +239,7 @@ export function useStkey() {
     busy,
     deviceConfig,
     deviceMidi,
+    deviceSticks,
     deviceInfo,
     error,
     notice,

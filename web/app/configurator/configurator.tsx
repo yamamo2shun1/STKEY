@@ -17,8 +17,13 @@ import {
   hexToRgb,
   rgbToHex,
   ROWS,
+  STICK_BOUNDARY_DEFAULT,
+  STICK_BOUNDARY_MAX,
+  STICK_BOUNDARY_MIN,
+  STICK_BOUNDARY_STEP,
   STICK_DIRS,
   type MidiConfig,
+  type StickSettings,
   type SticksReading,
   type DeviceConfig,
   type KeyEntry,
@@ -62,6 +67,8 @@ export function Configurator() {
   const [source, setSource] = useState<DeviceConfig | null>(null);
   const [midiDraft, setMidiDraft] = useState<MidiConfig | null>(null);
   const [midiSource, setMidiSource] = useState<MidiConfig | null>(null);
+  const [stickDraft, setStickDraft] = useState<StickSettings | null>(null);
+  const [stickSource, setStickSource] = useState<StickSettings | null>(null);
 
   // Start editing again from what the device has whenever it is read.
   if (stkey.deviceConfig !== source) {
@@ -71,6 +78,10 @@ export function Configurator() {
   if (stkey.deviceMidi !== midiSource) {
     setMidiSource(stkey.deviceMidi);
     setMidiDraft(stkey.deviceMidi ? cloneMidi(stkey.deviceMidi) : null);
+  }
+  if (stkey.deviceSticks !== stickSource) {
+    setStickSource(stkey.deviceSticks);
+    setStickDraft(stkey.deviceSticks);
   }
 
   // Encoders turned on STKEY: the input test reads them with the sticks (0xFB) and the CC field
@@ -103,7 +114,10 @@ export function Configurator() {
 
   const connected = stkey.status === "connected";
   const busy = stkey.busy !== null;
-  const dirty = (draft !== null && source !== null && !configsEqual(draft, source)) || !midiEqual(midiDraft, midiSource);
+  const dirty =
+    (draft !== null && source !== null && !configsEqual(draft, source)) ||
+    !midiEqual(midiDraft, midiSource) ||
+    stickDraft?.boundary !== stickSource?.boundary;
 
   const updateMidi = (change: (midi: MidiConfig) => void) => {
     if (!midiDraft) return;
@@ -223,6 +237,44 @@ export function Configurator() {
       </div>
     );
   };
+
+  const renderStickBoundary = () => (
+    <div className="stick-boundary">
+      <h3 id="boundary-title">Left / right and diagonal boundary</h3>
+      {!stickDraft ? (
+        <p className="hint">This firmware has a fixed gap without a direction between 20° and 25°. Update the firmware to change it.</p>
+      ) : (
+        <>
+          <div className="led-row">
+            <input
+              type="range"
+              aria-labelledby="boundary-title"
+              aria-valuetext={`${stickDraft.boundary.toFixed(1)} degrees`}
+              min={STICK_BOUNDARY_MIN}
+              max={STICK_BOUNDARY_MAX}
+              step={STICK_BOUNDARY_STEP}
+              value={stickDraft.boundary}
+              onChange={(e) => setStickDraft({ boundary: Number(e.target.value) })}
+            />
+            <span className="led-value">{stickDraft.boundary.toFixed(1)}°</span>
+            <button
+              type="button"
+              className="ghost-button"
+              disabled={stickDraft.boundary === STICK_BOUNDARY_DEFAULT}
+              onClick={() => setStickDraft({ boundary: STICK_BOUNDARY_DEFAULT })}
+            >
+              <RotateCcw size={14} /> {STICK_BOUNDARY_DEFAULT}°
+            </button>
+          </div>
+          <p className="hint">
+            Angle from horizontal, for both sticks and both layouts. A larger angle makes left and right wider and the diagonals narrower.
+            There is no gap between them, so with the same key on both, the key stays pressed when the stick moves across. After Write
+            &amp; save, the input test below shows the new sectors.
+          </p>
+        </>
+      )}
+    </div>
+  );
 
   const renderKeyPanel = () => {
     if (!selection || !selectedEntry) {
@@ -655,6 +707,7 @@ export function Configurator() {
                 onClick={() => {
                   if (source) setDraft(cloneConfig(source));
                   setMidiDraft(midiSource ? cloneMidi(midiSource) : null);
+                  setStickDraft(stickSource);
                 }}
               >
                 <X size={14} /> Discard
@@ -662,13 +715,27 @@ export function Configurator() {
               <button type="button" className="ghost-button" disabled={busy} onClick={stkey.reload}>
                 <RefreshCw size={14} /> Reload
               </button>
-              <button type="button" className="primary-button" disabled={busy || !dirty} onClick={() => stkey.writeAndSave(draft, midiDraft)}>
+              <button
+                type="button"
+                className="primary-button"
+                disabled={busy || !dirty}
+                onClick={() => stkey.writeAndSave(draft, midiDraft, stickDraft)}
+              >
                 <Save size={15} /> {stkey.busy === "writing" ? "Saving…" : "Write & save"}
               </button>
             </div>
 
             <div className="editor">
-              <section className="card">{layer === "stick" || layer === "stickUpper" ? renderSticks(draft) : renderBoard(draft)}</section>
+              <section className="card">
+                {layer === "stick" || layer === "stickUpper" ? (
+                  <>
+                    {renderSticks(draft)}
+                    {renderStickBoundary()}
+                  </>
+                ) : (
+                  renderBoard(draft)
+                )}
+              </section>
               <aside className="card panel" aria-label="Selected key">
                 {renderKeyPanel()}
               </aside>
@@ -680,7 +747,9 @@ export function Configurator() {
               {renderMidi()}
             </div>
 
-            {stkey.deviceConfig && <InputTest config={stkey.deviceConfig} active={!busy} readSticks={readSticks} />}
+            {stkey.deviceConfig && (
+              <InputTest config={stkey.deviceConfig} stickSettings={stkey.deviceSticks} active={!busy} readSticks={readSticks} />
+            )}
           </>
         )}
 

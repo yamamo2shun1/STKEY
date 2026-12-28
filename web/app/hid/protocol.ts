@@ -1,4 +1,4 @@
-// STKEY configuration HID protocol (Confiseur / C4NDY STK commands + 0xFA - 0xFD).
+// STKEY configuration HID protocol (Confiseur / C4NDY STK commands + 0xFA - 0xFE).
 // Reports are 32 bytes without a report ID. See
 // STM32CubeIDE/STKEY/Core/Src/config_hid.c for the firmware side.
 
@@ -40,6 +40,7 @@ export const CMD_UF2_MODE = 0xfa;
 export const CMD_STICKS = 0xfb;
 export const CMD_VERSION = 0xfc;
 export const CMD_MIDI = 0xfd;
+export const CMD_STICK_ANGLE = 0xfe; // firmware 0.9.7 and later
 
 export const SEL_NORMAL = 0x01;
 export const SEL_UPPER = 0x02;
@@ -186,6 +187,52 @@ export function midiEqual(a: MidiConfig | null, b: MidiConfig | null): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
+/** Stick settings (0xFE), the same for both sticks and layouts. */
+export interface StickSettings {
+  boundary: number; // degrees from horizontal: left / right below it, the diagonals from it
+}
+
+/** Range and step the firmware accepts (SETTINGS_STICK_BOUNDARY_* in settings.h), in degrees. */
+export const STICK_BOUNDARY_MIN = 10;
+export const STICK_BOUNDARY_MAX = 45;
+export const STICK_BOUNDARY_STEP = 0.5;
+export const STICK_BOUNDARY_DEFAULT = 22.5;
+
+export const STICK_ANGLE_READ_REPORT = report([CMD_STICK_ANGLE, 0x00]);
+
+/** Reply to 0xFE 0x00. null if the reply is for another command. */
+export function decodeStickSettings(data: Uint8Array): StickSettings | null {
+  if (data.length < 3 || data[1] !== CMD_STICK_ANGLE) return null;
+  return { boundary: data[2] * STICK_BOUNDARY_STEP };
+}
+
+export function encodeStickSettingsWrite(settings: StickSettings): Uint8Array {
+  const degrees = Math.min(STICK_BOUNDARY_MAX, Math.max(STICK_BOUNDARY_MIN, settings.boundary));
+  return report([CMD_STICK_ANGLE, 0x01, Math.round(degrees / STICK_BOUNDARY_STEP)]);
+}
+
+export interface StickSector {
+  dir: number; // stick table index
+  from: number; // degrees counter-clockwise from the right
+  to: number;
+}
+
+/** Direction sectors of stick_input.c. settings null: firmware 0.9.6 and earlier (fixed, with a gap at 20 - 25 degrees). */
+export function stickSectors(settings: StickSettings | null): StickSector[] {
+  const side = settings?.boundary ?? 20;
+  const diagonal = settings?.boundary ?? 25;
+  return [
+    { dir: 5, from: -side, to: side },
+    { dir: 2, from: diagonal, to: 65 },
+    { dir: 1, from: 70, to: 110 },
+    { dir: 0, from: 115, to: 180 - diagonal },
+    { dir: 3, from: 180 - side, to: 180 + side },
+    { dir: 6, from: 180 + diagonal, to: 245 },
+    { dir: 7, from: 260, to: 280 },
+    { dir: 8, from: 295, to: 360 - diagonal },
+  ];
+}
+
 export function decodeKeys(data: Uint8Array, count: number): KeyEntry[] {
   return Array.from({ length: count }, (_, i) => ({ code: data[2 * i], mods: data[2 * i + 1] }));
 }
@@ -211,6 +258,13 @@ const STICK_UPPER_VERSION = 0x0096;
 
 export function hasStickUpper(info: DeviceInfo | null): boolean {
   return info !== null && info.version >= STICK_UPPER_VERSION;
+}
+
+/** Firmware that answers 0xFE (stick settings). */
+const STICK_SETTINGS_VERSION = 0x0097;
+
+export function hasStickSettings(info: DeviceInfo | null): boolean {
+  return info !== null && info.version >= STICK_SETTINGS_VERSION;
 }
 
 export interface DeviceInfo {

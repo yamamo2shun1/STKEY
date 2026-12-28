@@ -1,7 +1,7 @@
 /**
  ******************************************************************************
  * @file    settings.c
- * @brief   STKEY: settings in internal Flash (keymaps, layout, LED values, MIDI)
+ * @brief   STKEY: settings in internal Flash (keymaps, layout, LED values, MIDI, sticks)
  *
  * Area: 0x0807B000 - 0x0807EFFF (16KB), between the application and the
  * boot metadata (STKEY_Boot/Core/Inc/boot_config.h). The bootloader never
@@ -34,6 +34,10 @@
  *   record the last valid version 2 - 4 record (448 bytes per slot) is loaded,
  *   then version 1, with the normal stick entries in the upper layer too (as
  *   those versions worked). As above, the first save erases the area first.
+ * - Firmware 0.9.7 keeps the stick boundary in the byte after the intensities,
+ *   which every earlier firmware wrote as 0. The version stays 5: 0 (a record
+ *   of earlier firmware) is loaded as the default, and firmware 0.9.6 still
+ *   reads the records of 0.9.7.
  *
  * In dual-bank mode (FLASH_OPTR.DBANK = 1, 2KB pages) the area is in bank 2
  * while the code runs from bank 1, so the CPU keeps running during an
@@ -79,7 +83,7 @@ typedef struct
 {
     uint8_t layout;
     uint8_t intensity[KEYMAP_LAYOUTS];
-    uint8_t reserved;
+    uint8_t stick_boundary; /* 0.5 deg; 0 = default (written before firmware 0.9.7) */
     KeyEntry normal[KEYMAP_LAYOUTS][KEYMAP_ROWS][KEYMAP_COLS];
     KeyEntry upper[KEYMAP_LAYOUTS][KEYMAP_ROWS][KEYMAP_COLS];
     KeyEntry stick[KEYMAP_LAYOUTS][KEYMAP_STICKS][KEYMAP_STICK_DIRS];
@@ -165,6 +169,7 @@ static uint8_t midi_channel;
 static uint8_t midi_cc[SETTINGS_ENCODERS][SETTINGS_ENC_SIDES];
 static uint8_t upper_cc;
 static uint8_t midi_mode[SETTINGS_ENCODERS][SETTINGS_ENC_SIDES];
+static uint8_t stick_boundary; /* 0.5 deg */
 static SettingsData saved; /* contents of the last valid record (or the defaults) */
 static uint32_t last_seq;
 static bool erase_before_save; /* the area holds other records (version 1 - 4 or broken ones) */
@@ -409,6 +414,7 @@ static void gather(SettingsData* data)
     memset(data, 0, sizeof(*data));
     data->layout = Keyboard_GetLayout();
     memcpy(data->intensity, led_intensity, sizeof(data->intensity));
+    data->stick_boundary = stick_boundary;
     memcpy(data->normal, g_keymap_normal, sizeof(data->normal));
     memcpy(data->upper, g_keymap_upper, sizeof(data->upper));
     memcpy(data->stick, g_keymap_stick, sizeof(data->stick));
@@ -432,6 +438,7 @@ static void apply(const SettingsData* data)
 {
     Keyboard_SetLayout((data->layout < KEYMAP_LAYOUTS) ? data->layout : 0U);
     memcpy(led_intensity, data->intensity, sizeof(led_intensity));
+    Settings_SetStickBoundary(data->stick_boundary); /* 0 (earlier firmware) is ignored: load_defaults() has set the default */
     memcpy(g_keymap_normal, data->normal, sizeof(g_keymap_normal));
     memcpy(g_keymap_upper, data->upper, sizeof(g_keymap_upper));
     memcpy(g_keymap_stick, data->stick, sizeof(g_keymap_stick));
@@ -485,6 +492,7 @@ static void load_defaults(void)
     }
     upper_cc = SETTINGS_UPPER_CC_DEFAULT;
     memset(midi_mode, SETTINGS_MIDI_ABSOLUTE, sizeof(midi_mode));
+    stick_boundary = SETTINGS_STICK_BOUNDARY_DEFAULT;
 }
 
 /*--------------------------------------------------------------------
@@ -624,5 +632,18 @@ void Settings_SetMidiMode(uint8_t encoder, uint8_t side, uint8_t mode)
     if ((encoder < SETTINGS_ENCODERS) && (side < SETTINGS_ENC_SIDES) && (mode < SETTINGS_MIDI_MODES))
     {
         midi_mode[encoder][side] = mode;
+    }
+}
+
+uint8_t Settings_GetStickBoundary(void)
+{
+    return stick_boundary;
+}
+
+void Settings_SetStickBoundary(uint8_t half_degrees)
+{
+    if ((half_degrees >= SETTINGS_STICK_BOUNDARY_MIN) && (half_degrees <= SETTINGS_STICK_BOUNDARY_MAX))
+    {
+        stick_boundary = half_degrees;
     }
 }

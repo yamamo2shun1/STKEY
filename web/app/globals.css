@@ -90,6 +90,9 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .stick h3 { margin: 0 0 10px; font-size: 13px; color: var(--muted); font-weight: 650; }
 .stick-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-width: 300px; }
 .stick-center { aspect-ratio: 1 / 1; border-radius: 50%; border: 1px dashed #3a3f45; display: grid; place-items: center; color: #50555c; font-size: 11px; }
+.stick-boundary { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
+.stick-boundary h3 { margin: 0; font-size: 13px; color: var(--muted); font-weight: 650; }
+.stick-boundary .hint { margin-top: 10px; font-size: 12px; }
 
 .panel { display: grid; gap: 16px; min-width: 0; }
 .field { display: grid; gap: 7px; }

@@ -76,6 +76,7 @@ target_link_options(${PROJECT_NAME} PRIVATE
     -Wl,--print-memory-usage
     -Wl,-Map=${PROJECT_BINARY_DIR}/${PROJECT_NAME}.map
 )
+target_link_libraries(${PROJECT_NAME} PRIVATE m)
 set_property(TARGET ${PROJECT_NAME} APPEND PROPERTY LINK_DEPENDS ${LINKER_SCRIPT})
 
 add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD

@@ -30,9 +30,12 @@ import {
   decodeSticks,
   decodeDeviceInfo,
   decodeMidi,
+  decodeStickSettings,
   inputReportBytes,
   encodeMidiWrite,
+  encodeStickSettingsWrite,
   MIDI_READ_REPORT,
+  STICK_ANGLE_READ_REPORT,
   STICKS_REPORT,
   VERSION_REPORT,
   type DeviceConfig,
@@ -43,6 +46,7 @@ import {
   type Rgb,
   type Selector,
   type SticksReading,
+  type StickSettings,
 } from "./protocol.ts";
 
 export const HID_FILTERS: HIDDeviceFilter[] = [
@@ -162,11 +166,15 @@ export class StkeyTransport {
     });
   }
 
-  /** Send the whole configuration (takes effect at once) and save it in Flash. midi: null when the firmware has no 0xFD. */
-  writeAndSave(config: DeviceConfig, midi: MidiConfig | null): Promise<boolean> {
+  /**
+   * Send the whole configuration (takes effect at once) and save it in Flash.
+   * midi / sticks: null when the firmware has no 0xFD / 0xFE.
+   */
+  writeAndSave(config: DeviceConfig, midi: MidiConfig | null, sticks: StickSettings | null): Promise<boolean> {
     return this.exclusive(async () => {
       for (const report of encodeConfigWrites(config)) await this.send(report);
       if (midi) await this.send(encodeMidiWrite(midi));
+      if (sticks) await this.send(encodeStickSettingsWrite(sticks));
       return this.command(SAVE_REPORT, CMD_SAVE);
     });
   }
@@ -184,6 +192,14 @@ export class StkeyTransport {
       } catch {
         return null;
       }
+    });
+  }
+
+  /** Stick settings (0xFE). Only for firmware that has them (hasStickSettings), others do not answer. */
+  readStickSettings(): Promise<StickSettings> {
+    return this.exclusive(async () => {
+      const data = await this.request(STICK_ANGLE_READ_REPORT, (d) => decodeStickSettings(d) !== null, READ_TIMEOUT_MS);
+      return decodeStickSettings(data) as StickSettings;
     });
   }
 

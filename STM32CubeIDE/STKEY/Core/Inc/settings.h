@@ -1,7 +1,7 @@
 /**
  ******************************************************************************
  * @file    settings.h
- * @brief   STKEY: settings in internal Flash (keymaps, layout, LED values, MIDI)
+ * @brief   STKEY: settings in internal Flash (keymaps, layout, LED values, MIDI, sticks)
  ******************************************************************************
  */
 
@@ -40,6 +40,11 @@ extern "C"
 #define SETTINGS_UPPER_CC_OFF     0x80U
 #define SETTINGS_UPPER_CC_DEFAULT 80U /* General Purpose Controller 5 (on / off switch) */
 
+/* Boundary between right / left and the diagonals of both sticks (stick_input.c), in 0.5 deg from horizontal */
+#define SETTINGS_STICK_BOUNDARY_MIN     20U /* 10 deg */
+#define SETTINGS_STICK_BOUNDARY_MAX     90U /* 45 deg */
+#define SETTINGS_STICK_BOUNDARY_DEFAULT 45U /* 22.5 deg */
+
     /* Load the newest valid record from Flash into the keymaps / layout / LED values / MIDI (defaults if none). */
     void Settings_Init(void);
 
@@ -68,6 +73,10 @@ extern "C"
     /* SETTINGS_MIDI_* per encoder and side (other values are ignored) */
     uint8_t Settings_GetMidiMode(uint8_t encoder, uint8_t side);
     void Settings_SetMidiMode(uint8_t encoder, uint8_t side, uint8_t mode);
+
+    /* SETTINGS_STICK_BOUNDARY_MIN - _MAX (other values are ignored), the same for both sticks and layouts */
+    uint8_t Settings_GetStickBoundary(void);
+    void Settings_SetStickBoundary(uint8_t half_degrees);
 
 #ifdef __cplusplus
 }

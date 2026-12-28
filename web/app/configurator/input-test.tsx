@@ -7,9 +7,12 @@ import {
   STICK_FULL_SCALE,
   STICK_RADIUS_OFF,
   STICK_RADIUS_ON,
+  stickSectors,
   type DeviceConfig,
   type StickPosition,
+  type StickSector,
   type SticksReading,
+  type StickSettings,
 } from "../hid/protocol.ts";
 import { KC_NULL, KC_UPPER, keyLabel, modifierLabels } from "../hid/keycodes.ts";
 
@@ -17,18 +20,6 @@ const POLL_MS = 30;
 const HIDDEN_POLL_MS = 250;
 const STICK_NAMES = ["Left stick", "Right stick"];
 const DIR_NAMES = ["Up-left", "Up", "Up-right", "Left", "None", "Right", "Down-left", "Down", "Down-right"];
-
-/** Direction sectors of stick_input.c: degrees counter-clockwise from the right. */
-const SECTORS: { dir: number; from: number; to: number }[] = [
-  { dir: 5, from: -20, to: 20 },
-  { dir: 2, from: 25, to: 65 },
-  { dir: 1, from: 70, to: 110 },
-  { dir: 0, from: 115, to: 155 },
-  { dir: 3, from: 160, to: 200 },
-  { dir: 6, from: 205, to: 245 },
-  { dir: 7, from: 260, to: 280 },
-  { dir: 8, from: 295, to: 335 },
-];
 
 const SIZE = 180;
 const C = SIZE / 2;
@@ -83,7 +74,19 @@ function useSticks(active: boolean, readSticks: () => Promise<SticksReading>) {
   return { reading, upper, failed, retry: () => setFailed(false) };
 }
 
-function StickView({ name, stick, entryLabel, centered }: { name: string; stick: StickPosition | null; entryLabel: string; centered: boolean }) {
+function StickView({
+  name,
+  stick,
+  sectors,
+  entryLabel,
+  centered,
+}: {
+  name: string;
+  stick: StickPosition | null;
+  sectors: StickSector[];
+  entryLabel: string;
+  centered: boolean;
+}) {
   const dir = stick?.dir ?? STICK_DIR_NONE;
   const scale = R / STICK_FULL_SCALE;
   const limit = R * 1.08;
@@ -101,7 +104,7 @@ function StickView({ name, stick, entryLabel, centered }: { name: string; stick:
       <h3>{name}</h3>
       <svg viewBox={`0 0 ${SIZE} ${SIZE}`} width={SIZE} height={SIZE} role="img" aria-label={`${name}: ${DIR_NAMES[dir]}`}>
         <circle cx={C} cy={C} r={R} className="stick-ring" />
-        {SECTORS.map((s) => (
+        {sectors.map((s) => (
           <path
             key={s.dir}
             d={sectorPath(R * STICK_RADIUS_ON, R, s.from, s.to)}
@@ -125,16 +128,20 @@ function StickView({ name, stick, entryLabel, centered }: { name: string; stick:
 
 export function InputTest({
   config,
+  stickSettings,
   active,
   readSticks,
 }: {
   config: DeviceConfig;
+  stickSettings: StickSettings | null; // null: firmware with fixed sectors
   active: boolean;
   readSticks: () => Promise<SticksReading>;
 }) {
   const [text, setText] = useState("");
   const [lastKey, setLastKey] = useState<string | null>(null);
   const { reading, upper, failed, retry } = useSticks(active, readSticks);
+
+  const sectors = stickSectors(stickSettings);
 
   const entryLabel = (stick: number, dir: number): string => {
     if (!reading || dir === STICK_DIR_NONE) return "";
@@ -195,6 +202,7 @@ export function InputTest({
                     key={name}
                     name={name}
                     stick={reading?.sticks[i] ?? null}
+                    sectors={sectors}
                     entryLabel={entryLabel(i, reading?.sticks[i].dir ?? STICK_DIR_NONE)}
                     centered={reading?.centered ?? false}
                   />
