@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { StkeyLogo } from "./stkey-logo.tsx";
 
 export const GITHUB_URL = "https://github.com/yamamo2shun1/STKEY";
 
@@ -19,7 +20,7 @@ export function SiteHeader({ page, actions }: { page: "home" | "configurator"; a
     <header className="site-header">
       <div className="site-header-inner">
         <Link href="/" className="site-logo">
-          STKEY
+          <StkeyLogo />
         </Link>
         <nav aria-label="Main" className="site-nav">
           <Link href="/#features">Features</Link>

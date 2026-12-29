@@ -63,6 +63,8 @@ GitHub Releases でリリースを公開したときにも動く。紹介ペー�
 | `app/hid/use-stkey.ts` | 接続・読み込み・書き込みの状態を持つ React フック |
 | `app/layout.tsx` | 全ページ共通のフォント（Inter、Space Grotesk、JetBrains Mono。`next/font` でビルド時に取り込む）とメタデータ（Discord や X にリンクを貼ったときのカードの OGP / Twitter のタグを含む） |
 | `app/opengraph-image.jpg`、`app/twitter-image.jpg` | リンクを貼ったときのカードの写真（1200 × 630）。同じ名前の `.alt.txt` はその説明文。Configurator のページは `app/configurator/page.tsx` でこの写真を指している |
+| `app/stkey-logo.tsx` | ヘッダーとフッターに出すロゴ（`../docs/logo/stkey-logo-on-dark.svg` と同じ形） |
+| `app/favicon.ico`、`app/apple-icon.png` | タブとホーム画面のアイコン。元の図形と作り分けは [`../docs/logo/README.md`](../docs/logo/README.md) |
 | `app/site-header.tsx` | 紹介ページと Configurator で共通のヘッダー |
 | `app/latest-release.ts` | 最新のファームウェアのリリース（番号、ページ、公開日）をビルド時に GitHub API から読む |
 | `app/page.tsx` | 紹介ページ（`/`） |

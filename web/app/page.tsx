@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { GITHUB_URL, SiteHeader } from "./site-header.tsx";
 import { getLatestRelease } from "./latest-release.ts";
+import { StkeyLogo } from "./stkey-logo.tsx";
 import top from "../images/stkey-top.jpg";
 import front from "../images/stkey-front.jpg";
 import sticks from "../images/stkey-sticks.jpg";
@@ -175,7 +176,7 @@ export default async function Home() {
       <footer className="site-footer">
         <div className="site-footer-inner">
           <span>
-            <span className="site-logo site-logo-small">STKEY</span> by yamamo2shun1
+            <StkeyLogo className="site-footer-logo" /> by yamamo2shun1
           </span>
           <nav aria-label="Footer">
             <Link href="/configurator/">Configurator</Link>

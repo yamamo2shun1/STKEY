@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" role="img" aria-label="STKEY">
+  <rect width="16" height="16" rx="3" fill="#111214"/>
+  <g fill="#eef0f2">
+    <rect x="2" y="2" width="4" height="12" rx=".5"/>
+    <path d="M6 8.6 8.6 6 11 8.2 14.2 14H9.9L6 9.6Z"/>
+  </g>
+  <circle cx="11.6" cy="4.4" r="2.5" fill="#f5c42c"/>
+</svg>

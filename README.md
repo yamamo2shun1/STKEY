@@ -1,4 +1,9 @@
-# STKEY
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo/stkey-logo-on-dark.svg">
+    <img src="docs/logo/stkey-logo-on-light.svg" alt="STKEY" height="64">
+  </picture>
+</h1>
 
 English | [日本語](README.ja.md)
 

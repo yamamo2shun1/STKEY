@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 104 100" role="img" aria-label="STKEY">
+  <g fill="#eef0f2">
+    <rect x="0" y="0" width="30" height="30" rx="6"/>
+    <rect x="0" y="35" width="30" height="30" rx="6"/>
+    <rect x="0" y="70" width="30" height="30" rx="6"/>
+    <path d="M35.69 62.11A3 3 0 0 1 35 60.2L35 51.24A3 3 0 0 1 35.88 49.12L59.81 25.19A24 24 0 0 0 76.81 42.19L66.82 52.18A2 2 0 0 0 66.7 54.86L99.94 95.09A3 3 0 0 1 97.63 100L68.41 100A3 3 0 0 1 66.1 98.91Z"/>
+  </g>
+  <circle cx="83" cy="19" r="19" fill="#f5c42c"/>
+</svg>
