@@ -9,7 +9,7 @@ const DESCRIPTION = "Edit the keymap and LED of STKEY in the browser (WebHID).";
 const IMAGE = {
   width: 1200,
   height: 630,
-  alt: "STKEY from above: a keyboard with two joysticks and four lit knobs on a clear base",
+  alt: "STKEY logo over a photo: the keyboard with two joysticks and four knobs on a wooden table, with a foldable phone standing behind it",
 };
 
 export const metadata: Metadata = {
