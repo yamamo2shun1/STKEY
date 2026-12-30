@@ -62,7 +62,7 @@ GitHub Releases でリリースを公開したときにも動く。紹介ペー�
 | `app/hid/transport.ts` | WebHID で 1 つずつ要求を送り、返事を待つ。Android の Chrome は、レポート ID のない STKEY の返事でも先頭の 1 バイトを `reportId` に回し、残りの 31 バイトだけを渡すので、その 1 バイトを先頭に戻して 32 バイトにする（`protocol.ts` の `inputReportBytes`） |
 | `app/hid/use-stkey.ts` | 接続・読み込み・書き込みの状態を持つ React フック |
 | `app/layout.tsx` | 全ページ共通のフォント（Inter、Space Grotesk、JetBrains Mono。`next/font` でビルド時に取り込む）とメタデータ（Discord や X にリンクを貼ったときのカードの OGP / Twitter のタグを含む） |
-| `app/opengraph-image.jpg`、`app/twitter-image.jpg` | リンクを貼ったときのカードの写真（1200 × 630）。同じ名前の `.alt.txt` はその説明文。Configurator のページは `app/configurator/page.tsx` でこの写真を指している |
+| `app/opengraph-image.jpg`、`app/twitter-image.jpg` | リンクを貼ったときのカードの写真（1200 × 630）。`images/stkey-desk.jpg` と同じ写真を横長に切り抜き、ロゴを重ねたもの。同じ名前の `.alt.txt` はその説明文。Configurator のページは `app/configurator/page.tsx` でこの写真を指している |
 | `app/stkey-logo.tsx` | ヘッダーとフッターに出すロゴ（`../docs/logo/stkey-logo-on-dark.svg` と同じ形） |
 | `app/favicon.ico`、`app/apple-icon.png` | タブとホーム画面のアイコン。元の図形と作り分けは [`../docs/logo/README.md`](../docs/logo/README.md) |
 | `app/site-header.tsx` | 紹介ページと Configurator で共通のヘッダー |
@@ -72,5 +72,5 @@ GitHub Releases でリリースを公開したときにも動く。紹介ペー�
 | `app/configurator/configurator.tsx` | Configurator の画面 |
 | `app/configurator/input-test.tsx` | 入力テスト（キー入力の欄とスティックの表示） |
 | `app/globals.css` | スタイル（共通のヘッダー、Configurator、紹介ページ） |
-| `images/` | 紹介ページの写真（長辺 1600px に縮小したもの） |
+| `images/` | 紹介ページの写真（長辺 1600px に縮小したもの）。`stkey-desk.jpg` は左上にロゴを重ねてある |
 | `tests/` | `protocol.ts`、`keycodes.ts`、`latest-release.ts` の単体テスト（`node --test`） |

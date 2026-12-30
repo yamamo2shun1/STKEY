@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { GITHUB_URL, SiteHeader } from "./site-header.tsx";
 import { getLatestRelease } from "./latest-release.ts";
 import { StkeyLogo } from "./stkey-logo.tsx";
+import desk from "../images/stkey-desk.jpg";
 import top from "../images/stkey-top.jpg";
 import front from "../images/stkey-front.jpg";
 import sticks from "../images/stkey-sticks.jpg";
@@ -78,8 +79,8 @@ export default async function Home() {
             </ul>
           </div>
           <Image
-            src={top}
-            alt="STKEY from above: two blocks of black keys on a clear base, four lit knobs in the center and a joystick under each block"
+            src={desk}
+            alt="STKEY on a wooden table, connected to a foldable phone that stands behind it, next to a mug"
             className="photo hero-photo"
             sizes="(max-width: 1100px) 100vw, 600px"
             priority
@@ -100,6 +101,12 @@ export default async function Home() {
         </section>
 
         <section className="section photo-row" aria-label="Photos">
+          <Image
+            src={top}
+            alt="STKEY from above: two blocks of black keys on a clear base, four lit knobs in the center and a joystick under each block"
+            className="photo photo-wide"
+            sizes="(max-width: 1200px) 100vw, 1152px"
+          />
           <Image
             src={front}
             alt="STKEY from the front: the four knobs stand in the center, with a joystick in a black housing on each side"
