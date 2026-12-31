@@ -11,6 +11,8 @@ import sticks from "../images/stkey-sticks.jpg";
 
 const LATEST_RELEASE_URL = `${GITHUB_URL}/releases/latest`;
 
+const DEMO_ID = "32ebZ1yksmM";
+
 const FEATURES = [
   {
     title: "10 × 4 ortholinear",
@@ -98,6 +100,29 @@ export default async function Home() {
               </div>
             ))}
           </div>
+        </section>
+
+        <section id="demo" className="section demo-section" aria-labelledby="demo-heading">
+          <div className="demo-copy">
+            <p className="eyebrow">STKEY IN USE · 1:40</p>
+            <h2 id="demo-heading">Live coding in the snow.</h2>
+            <p className="band-lead">
+              Watch a live set in Strudel on an Android phone. The performer edits the code on STKEY and turns a knob
+              to sweep the filter on the chords via MIDI. The beat and piano stay unfiltered.
+            </p>
+            <a href={`https://youtu.be/${DEMO_ID}`} className="button button-ghost">
+              Watch on YouTube <ArrowRight size={16} aria-hidden="true" />
+            </a>
+          </div>
+          <iframe
+            className="demo-player"
+            title="STKEY live coding demo with Strudel on Android"
+            src={`https://www.youtube-nocookie.com/embed/${DEMO_ID}`}
+            loading="lazy"
+            referrerPolicy="strict-origin-when-cross-origin"
+            allow="encrypted-media; picture-in-picture"
+            allowFullScreen
+          />
         </section>
 
         <section className="section photo-row" aria-label="Photos">
